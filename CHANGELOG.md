@@ -5,6 +5,29 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-11-28
+
+### Added
+
+- The gas of the nebulae is a real fluid, worked out by the graphics card: the pointer pushes it along and aside,
+  it curls round and streams away, and it drifts back to its place afterwards. Where the pointer rests, the gas
+  stays clear for as long as it is there.
+- The stars answer the pointer: they give way to it and swing back, brighten near it, and the one under it is
+  ringed and joined to its neighbours. A click sends a ring through them and a burst through the gas.
+- How fine the effects are follows the device, in steps: a fine fluid, a coarser one, none, then the film, then a
+  still. A device is taken down a step at a time while its frames come slowly.
+
+### Changed
+
+- Smoother: the pictures the graphics card paints are shown as layers of their own instead of being copied each
+  frame.
+- Scrolling by section is easier: the glide is quicker, and turning the wheel on carries the page through to the
+  section after.
+- The page uses more of a wide screen, the FAQ included.
+- The guide's steps wrap onto more lines instead of running off the side, and the list of features has no
+  scrollbar on a narrow window.
+- It says "Open source" without naming the licence.
+
 ## [0.1.4] - 2026-11-28
 
 ### Added
@@ -107,7 +130,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.4...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.5...HEAD
+[0.1.5]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.5
 [0.1.4]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.4
 [0.1.3]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.3
 [0.1.2]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.2

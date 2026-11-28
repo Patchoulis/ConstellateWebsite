@@ -1836,3 +1836,95 @@ html[data-tier="still"] #sky {
 		transform: scale(1.06) translate3d(-1%, 1%, 0);
 	}
 }
+
+/* ── Layers the graphics card paints: the gas under the stars, and the star between its far and near moons ── */
+#gas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	z-index: 0;
+	pointer-events: none;
+}
+.system {
+	position: relative;
+}
+.system canvas {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+}
+.system canvas.system-star {
+	inset: auto;
+}
+html[data-tier="still"] #gas {
+	animation: adrift 80s ease-in-out infinite alternate;
+	transform-origin: 50% 30%;
+}
+
+/* ── A wide screen is used: the page's column grows with the window, up to a point ── */
+:root {
+	--wrap: clamp(1180px, 88vw, 1720px);
+}
+.faq {
+	max-width: none;
+}
+.faq details p {
+	max-width: 1000px;
+}
+.faq summary {
+	padding-left: 12px;
+	padding-right: 48px;
+}
+.faq details p {
+	padding-left: 12px;
+}
+.faq summary::after {
+	right: 14px;
+}
+.faq summary:focus-visible {
+	outline: 1px solid var(--star);
+	outline-offset: -1px;
+	border-radius: 2px;
+}
+.section-head {
+	max-width: 900px;
+}
+.steps.js .step-body {
+	max-width: 1000px;
+}
+@media (min-width: 1021px) and (min-height: 640px) and (hover: hover) {
+	.window.hero-shot {
+		width: min(var(--wrap), calc((var(--screen) - 90px) * 1.58));
+		max-width: none;
+	}
+}
+
+/* ── Rows of tabs on a narrow window: all of them in view where there is room, and no scrollbar where there is not ── */
+.step-tabs {
+	flex-wrap: wrap;
+	overflow: visible;
+}
+@media (max-width: 860px) {
+	.tablist {
+		flex-wrap: wrap;
+		overflow: visible;
+		margin: 0;
+		padding: 0 0 8px;
+	}
+}
+@media (max-width: 560px) {
+	.tablist {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+		margin: 0 -20px;
+		padding: 0 20px 8px;
+		-webkit-mask-image: linear-gradient(90deg, #000 86%, transparent);
+		mask-image: linear-gradient(90deg, #000 86%, transparent);
+	}
+	.tablist::-webkit-scrollbar {
+		display: none;
+	}
+}
