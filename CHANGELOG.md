@@ -5,6 +5,35 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-11-28
+
+### Added
+
+- The sky moves: nebulae of slowly churning gas hold scattered stars, and a constellation draws itself inside one now and then or under
+  the pointer. Stars drift behind the whole page, each with its own glow, shooting stars cross the top, and a far
+  galaxy keeps the black from being empty. At the end of the page a star turns slowly, with two small moons
+  going round it.
+- Scrolling settles on a section when it stops near one, and the list of features and the links at the top snap as
+  they are swiped.
+- On a phone or a tablet, the links to the page's sections stay in reach under the top bar, and an enlarged
+  screenshot fills the height of the screen and is moved sideways with a finger.
+
+### Changed
+
+- The page is black, white and gold: no purple, no colour gradients. Panels are square and share their dividing
+  lines in place of separate rounded cards, and the text is set in the system's own typeface.
+- Constellate's new white mark, with nothing behind it.
+- The headline says what the app maps: a field of research.
+
+### Fixed
+
+- The two pictures of starting a run (the conference list and the date range) did not load in some browsers. They
+  have new file names.
+
+### Removed
+
+- The row of figures under the first picture.
+
 ## [0.1.0] - 2026-11-28
 
 ### Added
@@ -16,5 +45,6 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.0

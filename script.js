@@ -275,21 +275,34 @@
 			},
 			{ rootMargin: "0px 0px -8% 0px" },
 		);
+		// more of the page arrives as it is scrolled to, neighbours one after another
+		for (const element of $$(".section-head, .dl, .faq details, .orbit, .explorer, .closing > *")) element.classList.add("reveal");
+		for (const [index, element] of $$(".trio .card, .grid-2 .card, .downloads .dl").entries())
+			element.style.transitionDelay = `${(index % 4) * 90}ms`;
 		for (const element of $$(".reveal")) seen.observe(element);
 	}
 
-	/* ───────── The sky: clusters of stars that glow in their colour, and link up under the pointer ───────── */
+	/* ───────── The sky: nebulae with stars inside, where a constellation draws itself now and then or under the pointer ───────── */
 	const canvas = $("#sky");
 	if (canvas && canvas.getContext) {
 		const context = canvas.getContext("2d");
-		const COLOURS = ["#a78bfa", "#7cc4ff", "#5eead4", "#fde68a", "#f9a8d4", "#86efac", "#fca5a5", "#93c5fd"];
-		const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+		// the faint colours a cloud of gas takes: cool white, warm gold, pale sea-green. Nothing purple.
+		const TINTS = ["205, 222, 255", "255, 221, 165", "196, 232, 226", "255, 255, 255"];
+		const STAR_COLOURS = ["#ffffff", "#ffffff", "#e8eefc", "#ffe9b8", "#ffd76a"];
+		const DRAW = 2.4; // seconds a constellation takes to draw itself
+		const HOLD = 2.6; // ...stays
+		const FADE = 1.3; // ...and fades
 		let width = 0;
 		let height = 0;
 		let ratio = 1;
-		let stars = [];
+		let nebulae = [];
 		let dust = [];
-		let glow = null;
+		let clouds = null;
+		let sprites = {};
+		let streaks = [];
+		let nextStreak = 2;
+		let nextFigure = 1.2;
+		let drift = 0;
 		const pointer = { x: -9999, y: -9999, on: false };
 
 		// a small seeded generator, so the sky is the same on every visit
@@ -298,6 +311,34 @@
 			seed = (seed * 1664525 + 1013904223) >>> 0;
 			return seed / 4294967296;
 		};
+		/** A number around 0, mostly near it: stars gather toward the middle of a cloud and thin out at its edge. */
+		const gathered = () => (random() + random() + random() - 1.5) / 1.5;
+
+		function sprite(colour) {
+			const made = document.createElement("canvas");
+			made.width = made.height = 64;
+			const g = made.getContext("2d");
+			const halo = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+			halo.addColorStop(0, colour);
+			halo.addColorStop(0.1, colour + "dd");
+			halo.addColorStop(0.28, colour + "38");
+			halo.addColorStop(1, colour + "00");
+			g.fillStyle = halo;
+			g.fillRect(0, 0, 64, 64);
+			return made;
+		}
+
+		/** The stars of a nebula a constellation joins: some of its brightest, each joined to the nearest one not yet joined. */
+		function figure(stars) {
+			const bright = [...stars].sort((a, b) => b.size - a.size).slice(0, 5 + Math.floor(random() * 4));
+			const path = [bright.shift()];
+			while (bright.length) {
+				const from = path[path.length - 1];
+				bright.sort((a, b) => (a.x - from.x) ** 2 + (a.y - from.y) ** 2 - ((b.x - from.x) ** 2 + (b.y - from.y) ** 2));
+				path.push(bright.shift());
+			}
+			return path;
+		}
 
 		function build() {
 			const box = canvas.getBoundingClientRect();
@@ -307,127 +348,314 @@
 			canvas.width = Math.round(width * ratio);
 			canvas.height = Math.round(height * ratio);
 			seed = 20261128;
-			stars = [];
+			lattice = new Float32Array(GRID * GRID);
+			for (let i = 0; i < lattice.length; i++) lattice[i] = random();
+			nebulae = [];
 			dust = [];
+			sprites = {};
+			for (const colour of STAR_COLOURS) sprites[colour] = sprites[colour] || sprite(colour);
 
-			// clusters sit around the edges, leaving the words in the middle readable
-			const count = width < 700 ? 6 : 11;
-			const clusters = [];
+			// nebulae keep to the edges, leaving the words in the middle readable
+			const narrow = width < 700;
+			const count = narrow ? 4 : 7;
+			const scale = Math.min(Math.max(width, 560), 1500);
 			for (let i = 0; i < count; i++) {
 				const side = i % 2 ? 1 : -1;
 				const row = Math.floor(i / 2) / Math.ceil(count / 2);
-				const x = width / 2 + side * width * (0.3 + random() * 0.19);
-				const y = height * (0.04 + row * 0.62 + random() * 0.08);
-				const radius = Math.min(width, 1400) * (0.045 + random() * 0.04);
-				clusters.push({ x, y, radius, colour: COLOURS[i % COLOURS.length] });
-			}
-			for (const [index, cluster] of clusters.entries()) {
-				const members = Math.round((cluster.radius * cluster.radius) / 55);
-				const turn = random() * 6.28;
-				for (let i = 1; i <= members; i++) {
-					const distance = cluster.radius * Math.sqrt(i / members);
-					const angle = i * GOLDEN + turn;
-					stars.push({
-						x: cluster.x + distance * Math.cos(angle),
-						y: cluster.y + distance * Math.sin(angle),
-						size: random() < 0.06 ? 2.1 : 1.1,
-						colour: cluster.colour,
-						cluster: index,
-						phase: random() * 6.28,
+				const x = width / 2 + side * width * (narrow ? 0.36 + random() * 0.16 : 0.31 + random() * 0.17);
+				const y = height * (0.06 + row * 0.6 + random() * 0.1);
+				const reach = scale * (0.07 + random() * 0.05);
+				// a cloud is several lobes of different sizes, strewn along a line that leans its own way
+				const lean = random() * Math.PI;
+				const lobes = [];
+				for (let l = 0; l < 4 + Math.floor(random() * 3); l++) {
+					const along = (random() - 0.5) * 2.1 * reach;
+					const across = (random() - 0.5) * 0.9 * reach;
+					lobes.push({
+						x: x + along * Math.cos(lean) - across * Math.sin(lean),
+						y: y + along * Math.sin(lean) + across * Math.cos(lean),
+						reach: reach * (0.45 + random() * 0.6),
+						tint: TINTS[Math.floor(random() * TINTS.length)],
 					});
 				}
+				const stars = [];
+				for (let s = 0; s < Math.round((narrow ? 34 : 46) + random() * 34); s++) {
+					const lobe = lobes[Math.floor(random() * lobes.length)];
+					const large = random() < 0.14;
+					stars.push({
+						x: lobe.x + gathered() * lobe.reach * 0.95,
+						y: lobe.y + gathered() * lobe.reach * 0.95,
+						size: large ? 1.7 + random() * 1.1 : 0.5 + random() * 0.9,
+						colour: STAR_COLOURS[Math.floor(random() * STAR_COLOURS.length)],
+						phase: random() * 6.28,
+						pace: 0.6 + random() * 1.6,
+					});
+				}
+				nebulae.push({ x, y, reach: reach * 1.5, lobes, stars, path: figure(stars), began: -99, breath: random() * 6.28 });
 			}
-			for (let i = 0; i < Math.round((width * height) / 5200); i++) {
+			for (let i = 0; i < Math.round((width * height) / 3000); i++) {
 				dust.push({
 					x: random() * width,
 					y: random() * height,
 					size: random() * 1.1 + 0.2,
 					phase: random() * 6.28,
 					speed: 0.4 + random() * 1.2,
+					depth: 0.2 + random() * 0.8,
+					bright: random() < 0.07,
 				});
 			}
 
-			// the glow is painted once: each cluster's halo in its colour
-			glow = document.createElement("canvas");
-			glow.width = canvas.width;
-			glow.height = canvas.height;
-			const g = glow.getContext("2d");
+			// the clouds and the far things are painted once
+			clouds = document.createElement("canvas");
+			clouds.width = canvas.width;
+			clouds.height = canvas.height;
+			const g = clouds.getContext("2d");
 			g.scale(ratio, ratio);
 			g.globalCompositeOperation = "lighter";
-			for (const cluster of clusters) {
-				const halo = g.createRadialGradient(cluster.x, cluster.y, cluster.radius * 0.2, cluster.x, cluster.y, cluster.radius * 1.9);
-				halo.addColorStop(0, cluster.colour + "3a");
-				halo.addColorStop(0.55, cluster.colour + "14");
-				halo.addColorStop(1, cluster.colour + "00");
-				g.fillStyle = halo;
-				g.beginPath();
-				g.arc(cluster.x, cluster.y, cluster.radius * 1.9, 0, 6.29);
-				g.fill();
-			}
+			for (const nebula of nebulae) nebula.sheets = [cloud(nebula, 0), cloud(nebula, 1)];
+			far(g, scale, narrow);
 		}
 
-		function nearest() {
-			if (!pointer.on) return null;
-			let best = null;
-			let bestDistance = 60 * 60;
-			for (const star of stars) {
-				const d = (star.x - pointer.x) ** 2 + (star.y - pointer.y) ** 2;
-				if (d < bestDistance) {
-					bestDistance = d;
-					best = star;
-				}
+		// Smooth noise, the same on every visit: a grid of fixed random values, eased between.
+		const GRID = 64;
+		let lattice = null;
+		function noise(x, y) {
+			const x0 = Math.floor(x);
+			const y0 = Math.floor(y);
+			const fx = x - x0;
+			const fy = y - y0;
+			const ex = fx * fx * (3 - 2 * fx);
+			const ey = fy * fy * (3 - 2 * fy);
+			const value = (ix, iy) => lattice[(((iy % GRID) + GRID) % GRID) * GRID + (((ix % GRID) + GRID) % GRID)];
+			const top = value(x0, y0) + (value(x0 + 1, y0) - value(x0, y0)) * ex;
+			const bottom = value(x0, y0 + 1) + (value(x0 + 1, y0 + 1) - value(x0, y0 + 1)) * ex;
+			return top + (bottom - top) * ey;
+		}
+		/** Noise laid over itself at finer and finer scales: the billowing of a cloud. */
+		function billow(x, y) {
+			let sum = 0;
+			let weight = 0.5;
+			for (let octave = 0; octave < 5; octave++) {
+				sum += weight * noise(x, y);
+				x = x * 2.03 + 11.7;
+				y = y * 2.03 + 5.3;
+				weight *= 0.5;
 			}
-			return best;
+			return sum / 0.96875;
 		}
 
-		function draw(time) {
-			const t = time / 1000;
-			context.setTransform(ratio, 0, 0, ratio, 0, 0);
-			context.clearRect(0, 0, width, height);
-			context.drawImage(glow, 0, 0, width, height);
-
-			for (const mote of dust) {
-				context.globalAlpha = 0.25 + 0.3 * Math.sin(t * mote.speed + mote.phase);
-				context.fillStyle = "#cdd3ea";
-				context.fillRect(mote.x, mote.y, mote.size, mote.size);
-			}
-
-			const focus = nearest();
-			if (focus) {
-				// link the star under the pointer to its closest neighbours, as the app does for a paper
-				const near = stars
-					.filter((star) => star !== focus && star.cluster === focus.cluster)
-					.map((star) => ({ star, d: (star.x - focus.x) ** 2 + (star.y - focus.y) ** 2 }))
-					.sort((a, b) => a.d - b.d)
-					.slice(0, 7);
-				context.globalAlpha = 0.75;
-				context.strokeStyle = "#ffffff";
-				context.lineWidth = 0.8;
-				context.beginPath();
-				let from = focus;
-				for (const { star } of near) {
-					context.moveTo(from.x, from.y);
-					context.lineTo(star.x, star.y);
-					from = star;
+		/**
+		 * One sheet of a nebula's gas, painted small and stretched smooth when it is drawn: billowing noise, bent by more noise so that it runs in
+		 * wisps and filaments, thick where the nebula's lobes are and gone beyond them, with dark lanes of dust
+		 * across it. Warm where it is dense, sea-green where it thins: the colours of a real one, and none of them purple.
+		 */
+		function cloud(nebula, sheet) {
+			const SIZE = 150;
+			const span = nebula.reach * 3.6;
+			const left = nebula.x - span / 2;
+			const top = nebula.y - span / 2;
+			const small = document.createElement("canvas");
+			small.width = small.height = SIZE;
+			const paint = small.getContext("2d");
+			const image = paint.createImageData(SIZE, SIZE);
+			// the second sheet is other gas in the same place
+			const shift = nebula.breath * 9 + sheet * 17.3;
+			for (let py = 0; py < SIZE; py++) {
+				for (let px = 0; px < SIZE; px++) {
+					const wx = left + (px / SIZE) * span;
+					const wy = top + (py / SIZE) * span;
+					// how much of the nebula is here: near a lobe, and fading out past it
+					let body = 0;
+					for (const lobe of nebula.lobes) {
+						const d = ((wx - lobe.x) ** 2 + (wy - lobe.y) ** 2) / (lobe.reach * lobe.reach * 1.9);
+						body += Math.exp(-d * 1.5);
+					}
+					// ...and gone before the edge of the picture it is painted on, so no edge ever shows
+					const out = Math.hypot(px / SIZE - 0.5, py / SIZE - 0.5) * 2;
+					const edge = Math.min(1, Math.max(0, (1 - out) / 0.3));
+					body = Math.min(1, body) * edge * edge * (3 - 2 * edge);
+					if (body < 0.02) continue;
+					const u = (px / SIZE) * 3.1 + shift;
+					const v = (py / SIZE) * 3.1 + shift * 0.7;
+					// the bending that turns round billows into wisps
+					const bendX = billow(u + 1.7, v + 9.2);
+					const bendY = billow(u + 8.3, v + 2.8);
+					const gas = billow(u + 2.6 * bendX, v + 2.6 * bendY);
+					const threads = 1 - Math.abs(2 * billow(u * 2.1 + 3.1 * bendY, v * 2.1 + 3.1 * bendX) - 1);
+					const dust = billow(u * 1.4 + 20, v * 1.4 + 20 + 2 * bendX);
+					let thick = Math.max(0, gas - 0.36) * 2.6;
+					thick = thick * (0.55 + 0.75 * threads * threads) * body ** 1.25;
+					// lanes of dust in front of it
+					thick *= Math.min(1, Math.max(0, (dust - 0.3) * 3.4));
+					thick = Math.min(1, thick);
+					if (thick <= 0.004) continue;
+					const warm = Math.min(1, Math.max(0, (gas - 0.42) * 3 + (bendX - 0.5) * 1.4));
+					const core = Math.min(1, thick * thick * 1.5);
+					const at = (py * SIZE + px) * 4;
+					image.data[at] = 96 + (232 - 96) * warm + (255 - 232) * core * warm;
+					image.data[at + 1] = 176 + (168 - 176) * warm + 60 * core;
+					image.data[at + 2] = 186 + (104 - 186) * warm + 90 * core;
+					image.data[at + 3] = 255 * Math.min(0.26, thick * 0.32);
 				}
-				context.stroke();
-				context.globalAlpha = 1;
-				context.strokeStyle = "#ffd76a";
-				context.lineWidth = 1.4;
-				context.beginPath();
-				context.arc(focus.x, focus.y, 6, 0, 6.29);
-				context.stroke();
 			}
+			paint.putImageData(image, 0, 0);
+			return { picture: small, span };
+		}
 
-			for (const star of stars) {
-				const lit = focus && star.cluster === focus.cluster;
-				context.globalAlpha = (lit ? 0.95 : 0.6) + 0.25 * Math.sin(t * 1.3 + star.phase);
-				context.fillStyle = star.colour;
-				context.beginPath();
-				context.arc(star.x, star.y, star.size * (lit ? 1.25 : 1), 0, 6.29);
-				context.fill();
+		/** One far thing, so the sky is not empty: a galaxy seen nearly edge-on. */
+		function far(g, scale, narrow) {
+			// a galaxy, far off
+			g.save();
+			g.translate(width * (narrow ? 0.22 : 0.19), height * 0.56);
+			g.rotate(-0.5);
+			g.scale(1, 0.3);
+			const reach = scale * 0.05;
+			const disc = g.createRadialGradient(0, 0, 0, 0, 0, reach);
+			disc.addColorStop(0, "rgba(255, 244, 220, 0.5)");
+			disc.addColorStop(0.12, "rgba(255, 240, 215, 0.2)");
+			disc.addColorStop(0.5, "rgba(210, 225, 255, 0.06)");
+			disc.addColorStop(1, "rgba(210, 225, 255, 0)");
+			g.fillStyle = disc;
+			g.beginPath();
+			g.arc(0, 0, reach, 0, 6.29);
+			g.fill();
+			g.restore();
+		}
+
+		function shoot(t) {
+			const fromLeft = random() < 0.5;
+			const speed = 520 + random() * 380;
+			const angle = (fromLeft ? 0.35 : Math.PI - 0.35) + (random() - 0.5) * 0.3;
+			streaks.push({
+				x: fromLeft ? random() * width * 0.5 : width * (0.5 + random() * 0.5),
+				y: random() * height * 0.45,
+				vx: Math.cos(angle) * speed,
+				vy: Math.sin(angle) * speed,
+				born: t,
+				life: 0.7 + random() * 0.5,
+			});
+			nextStreak = t + 3 + random() * 6;
+		}
+
+		/** How far along its constellation a nebula is at `t`: how much of the line is drawn, and how visible it is. */
+		function stage(nebula, t) {
+			const age = t - nebula.began;
+			if (age < 0 || age > DRAW + HOLD + FADE) return null;
+			return { drawn: Math.min(1, age / DRAW), shown: age < DRAW + HOLD ? 1 : 1 - (age - DRAW - HOLD) / FADE };
+		}
+
+		function constellation(nebula, now) {
+			const path = nebula.path;
+			const joins = path.length - 1;
+			const upTo = now.drawn * joins;
+			context.lineWidth = 0.9;
+			context.strokeStyle = `rgba(255, 255, 255, ${0.6 * now.shown})`;
+			context.beginPath();
+			context.moveTo(path[0].x, path[0].y);
+			for (let i = 0; i < joins; i++) {
+				const part = Math.min(1, Math.max(0, upTo - i));
+				if (part <= 0) break;
+				context.lineTo(path[i].x + (path[i + 1].x - path[i].x) * part, path[i].y + (path[i + 1].y - path[i].y) * part);
+			}
+			context.stroke();
+			// each star the line has reached shines
+			for (let i = 0; i <= joins; i++) {
+				if (upTo < i - 0.02) break;
+				const since = Math.min(1, (upTo - i) * 2.5 + 0.25);
+				const reach = (9 + path[i].size * 4) * since;
+				context.globalAlpha = 0.9 * now.shown;
+				context.drawImage(sprites[path[i].colour], path[i].x - reach, path[i].y - reach, reach * 2, reach * 2);
 			}
 			context.globalAlpha = 1;
+		}
+
+		let last = 0;
+		function draw(time) {
+			const t = time / 1000;
+			const step = Math.min(0.05, Math.max(0, t - last));
+			last = t;
+			context.setTransform(ratio, 0, 0, ratio, 0, 0);
+			context.clearRect(0, 0, width, height);
+			context.drawImage(clouds, 0, 0, width, height);
+			context.globalCompositeOperation = "lighter";
+			context.imageSmoothingQuality = "high";
+
+			// the gas moves: two sheets of it turn, swell and drift against each other, one brightening as the other dims
+			for (const nebula of nebulae) {
+				for (const [index, sheet] of nebula.sheets.entries()) {
+					const way = index ? -1 : 1;
+					const slow = t * 0.045 + nebula.breath;
+					const size = sheet.span * (1 + 0.07 * Math.sin(slow * 1.3 + index * 2));
+					context.save();
+					context.translate(nebula.x + way * 14 * Math.sin(slow * 0.9), nebula.y + way * 9 * Math.cos(slow * 0.7));
+					context.rotate(way * 0.16 * Math.sin(slow * 0.6 + index));
+					context.globalAlpha = 0.55 + 0.4 * Math.sin(slow * 1.7 + index * Math.PI);
+					context.drawImage(sheet.picture, -size / 2, -size / 2, size, size);
+					context.restore();
+				}
+			}
+			context.globalAlpha = 1;
+
+			// far stars drift sideways, the near ones faster, and fall behind as the page scrolls
+			drift += step * 4;
+			for (const mote of dust) {
+				let x = (mote.x + drift * mote.depth) % width;
+				if (x < 0) x += width;
+				let y = (mote.y - scrollY * 0.12 * mote.depth) % height;
+				if (y < 0) y += height;
+				if (mote.bright) {
+					// a near star: a round glow that breathes
+					const beat = 0.55 + 0.45 * Math.sin(t * mote.speed * 1.6 + mote.phase);
+					const reach = 5 + 5 * beat;
+					context.globalAlpha = 0.4 + 0.5 * beat;
+					context.drawImage(sprites["#ffffff"], x - reach, y - reach, reach * 2, reach * 2);
+				} else {
+					context.globalAlpha = 0.2 + 0.35 * mote.depth * (0.6 + 0.4 * Math.sin(t * mote.speed + mote.phase));
+					context.fillStyle = "#e4e4e4";
+					context.fillRect(x, y, mote.size, mote.size);
+				}
+			}
+
+			// a constellation begins in the nebula under the pointer, or in one at random when its time comes
+			const resting = nebulae.filter((nebula) => !stage(nebula, t));
+			if (pointer.on) {
+				const under = resting.find((nebula) => (nebula.x - pointer.x) ** 2 + (nebula.y - pointer.y) ** 2 < nebula.reach ** 2);
+				if (under) under.began = t;
+			}
+			if (t > nextFigure && resting.length) {
+				resting[Math.floor(random() * resting.length)].began = t;
+				nextFigure = t + 3.5 + random() * 4;
+			}
+
+			for (const nebula of nebulae) {
+				const now = stage(nebula, t);
+				for (const star of nebula.stars) {
+					const beat = 0.5 + 0.5 * Math.sin(t * star.pace + star.phase);
+					const reach = star.size * (3.2 + 1.6 * beat) * (now ? 1 + 0.25 * now.shown : 1);
+					context.globalAlpha = 0.45 + 0.5 * beat;
+					context.drawImage(sprites[star.colour], star.x - reach, star.y - reach, reach * 2, reach * 2);
+				}
+				context.globalAlpha = 1;
+				if (now) constellation(nebula, now);
+			}
+
+			context.globalCompositeOperation = "source-over";
+			if (t > nextStreak) shoot(t);
+			streaks = streaks.filter((streak) => t - streak.born < streak.life);
+			for (const streak of streaks) {
+				const age = (t - streak.born) / streak.life;
+				const x = streak.x + streak.vx * (t - streak.born);
+				const y = streak.y + streak.vy * (t - streak.born);
+				const tail = context.createLinearGradient(x, y, x - streak.vx * 0.16, y - streak.vy * 0.16);
+				tail.addColorStop(0, `rgba(255, 255, 255, ${0.9 * Math.sin(Math.PI * age)})`);
+				tail.addColorStop(1, "rgba(255, 255, 255, 0)");
+				context.strokeStyle = tail;
+				context.lineWidth = 1.4;
+				context.beginPath();
+				context.moveTo(x, y);
+				context.lineTo(x - streak.vx * 0.16, y - streak.vy * 0.16);
+				context.stroke();
+			}
 		}
 
 		let running = false;
@@ -446,25 +674,208 @@
 			pointer.x = event.clientX - box.left;
 			pointer.y = event.clientY - box.top;
 			pointer.on = true;
-			if (reduced) draw(0);
 		});
 		hero.addEventListener("pointerleave", () => {
 			pointer.on = false;
-			if (reduced) draw(0);
 		});
 		new IntersectionObserver(([entry]) => {
 			if (entry.isIntersecting) start();
 			else running = false;
 		}).observe(canvas);
 		let pending = 0;
+		let builtFor = 0;
 		addEventListener("resize", () => {
+			// a phone's address bar sliding away changes the height only: the sky is not rebuilt for that
+			if (Math.abs(innerWidth - builtFor) < 2) return;
 			clearTimeout(pending);
 			pending = setTimeout(() => {
+				builtFor = innerWidth;
 				build();
 				draw(0);
 			}, 120);
 		});
+		builtFor = innerWidth;
 		build();
+		draw(0);
+	}
+
+	/* ───────── A star and its two small moons, at the end of the page ───────── */
+	const system = $("#system");
+	if (system && system.getContext) {
+		const context = system.getContext("2d");
+		// distance from the star (in the star's radii), size (the same), a turn in seconds, where it starts, and how
+		// its orbit lies: how flat it looks from here, and how far it leans
+		const MOONS = [
+			{ orbit: 2.5, size: 0.13, turn: 16, start: 0.9, flat: 0.3, lean: -0.22 },
+			{ orbit: 4.1, size: 0.085, turn: 34, start: 3.6, flat: 0.24, lean: 0.14 },
+		];
+		let width = 0;
+		let height = 0;
+		let ratio = 1;
+		let radius = 40;
+		let surface = null;
+
+		let seed = 11;
+		const random = () => {
+			seed = (seed * 1664525 + 1013904223) >>> 0;
+			return seed / 4294967296;
+		};
+
+		function measure() {
+			const box = system.getBoundingClientRect();
+			width = box.width;
+			height = box.height;
+			ratio = Math.min(devicePixelRatio || 1, 2);
+			system.width = Math.round(width * ratio);
+			system.height = Math.round(height * ratio);
+			radius = Math.min(width * 0.095, height * 0.2);
+
+			// the star's surface, painted once: cells of hotter and cooler gas, wider than the star so it can turn
+			const side = Math.ceil(radius * 6);
+			surface = document.createElement("canvas");
+			surface.width = surface.height = side;
+			const g = surface.getContext("2d");
+			seed = 11;
+			for (let i = 0; i < 1400; i++) {
+				const x = random() * side;
+				const y = random() * side;
+				const reach = radius * (0.035 + random() * 0.085);
+				const hot = random() < 0.55;
+				const cell = g.createRadialGradient(x, y, 0, x, y, reach);
+				cell.addColorStop(0, hot ? "rgba(255, 246, 214, 0.5)" : "rgba(150, 70, 10, 0.42)");
+				cell.addColorStop(1, hot ? "rgba(255, 246, 214, 0)" : "rgba(150, 70, 10, 0)");
+				g.fillStyle = cell;
+				g.beginPath();
+				g.arc(x, y, reach, 0, 6.283);
+				g.fill();
+			}
+		}
+
+		function star(t) {
+			const x = width / 2;
+			const y = height / 2;
+			// the light around it: close in, and gone within a radius or so
+			const glow = context.createRadialGradient(x, y, radius * 0.9, x, y, radius * 2.3);
+			glow.addColorStop(0, "rgba(255, 190, 110, 0.3)");
+			glow.addColorStop(0.3, "rgba(255, 170, 90, 0.09)");
+			glow.addColorStop(1, "rgba(255, 170, 90, 0)");
+			context.fillStyle = glow;
+			context.beginPath();
+			context.arc(x, y, radius * 2.3, 0, 6.283);
+			context.fill();
+
+			// the disc: brightest in the middle, darker and redder toward its edge, as a real star looks
+			const disc = context.createRadialGradient(x, y, 0, x, y, radius);
+			disc.addColorStop(0, "#fff1c9");
+			disc.addColorStop(0.45, "#ffd27a");
+			disc.addColorStop(0.8, "#f5a544");
+			disc.addColorStop(0.96, "#c9701f");
+			disc.addColorStop(1, "#a85a16");
+			context.fillStyle = disc;
+			context.beginPath();
+			context.arc(x, y, radius, 0, 6.283);
+			context.fill();
+
+			// its surface, turning slowly, and darkened again at the edge so the star stays a ball
+			context.save();
+			context.beginPath();
+			context.arc(x, y, radius, 0, 6.283);
+			context.clip();
+			const side = surface.width;
+			const slide = (t * radius * 0.018) % (side / 2);
+			context.globalAlpha = 0.24;
+			context.drawImage(surface, x - side / 2 + slide, y - side / 2 + Math.sin(t * 0.05) * radius * 0.12, side, side);
+			context.drawImage(surface, x - side - side / 2 + slide + side / 2, y - side / 2 + radius * 0.7, side, side);
+			context.globalAlpha = 1;
+			const limb = context.createRadialGradient(x, y, radius * 0.55, x, y, radius);
+			limb.addColorStop(0, "rgba(120, 50, 0, 0)");
+			limb.addColorStop(0.85, "rgba(120, 50, 0, 0.28)");
+			limb.addColorStop(1, "rgba(90, 35, 0, 0.62)");
+			context.fillStyle = limb;
+			context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+			context.restore();
+		}
+
+		/** Where a moon is at `t`, and whether it is on the near side of its orbit. */
+		function where(moon, t) {
+			const angle = moon.start + (t / moon.turn) * 6.283;
+			const reach = moon.orbit * radius;
+			const flatX = reach * Math.cos(angle);
+			const flatY = reach * Math.sin(angle) * moon.flat;
+			return {
+				x: width / 2 + flatX * Math.cos(moon.lean) - flatY * Math.sin(moon.lean),
+				y: height / 2 + flatX * Math.sin(moon.lean) + flatY * Math.cos(moon.lean),
+				near: Math.sin(angle) > 0,
+				depth: Math.sin(angle),
+			};
+		}
+
+		/** A small grey moon: lit on the side that faces the star, dark on the other. */
+		function moon(body, t) {
+			const place = where(body, t);
+			const size = Math.max(1.6, body.size * radius * (1 + 0.12 * place.depth));
+			const away = Math.hypot(place.x - width / 2, place.y - height / 2) || 1;
+			const towardX = (width / 2 - place.x) / away;
+			const towardY = (height / 2 - place.y) / away;
+			// seen from the near side, most of the lit half faces away from us; from the far side, toward us
+			const facing = place.near ? 0.75 : 0.25;
+			const lit = context.createRadialGradient(
+				place.x + towardX * size * facing,
+				place.y + towardY * size * facing,
+				size * 0.05,
+				place.x,
+				place.y,
+				size * 1.2,
+			);
+			lit.addColorStop(0, "#f3ead9");
+			lit.addColorStop(0.3, "#9d9689");
+			lit.addColorStop(0.72, "#1c1a17");
+			lit.addColorStop(1, "#000000");
+			context.fillStyle = lit;
+			context.beginPath();
+			context.arc(place.x, place.y, size, 0, 6.283);
+			context.fill();
+		}
+
+		function draw(time) {
+			const t = time / 1000 + 20;
+			context.setTransform(ratio, 0, 0, ratio, 0, 0);
+			context.clearRect(0, 0, width, height);
+			// the paths the moons keep to, barely there
+			context.lineWidth = 1;
+			context.strokeStyle = "rgba(255, 255, 255, 0.06)";
+			for (const body of MOONS) {
+				context.beginPath();
+				context.ellipse(width / 2, height / 2, body.orbit * radius, body.orbit * radius * body.flat, body.lean, 0, 6.283);
+				context.stroke();
+			}
+			// a moon on the far side of its orbit goes behind the star
+			for (const body of MOONS) if (!where(body, t).near) moon(body, t);
+			star(t);
+			for (const body of MOONS) if (where(body, t).near) moon(body, t);
+		}
+
+		let turning = false;
+		const frame = (time) => {
+			draw(time);
+			if (turning) requestAnimationFrame(frame);
+		};
+		new IntersectionObserver(([entry]) => {
+			const seen = entry.isIntersecting && !reduced;
+			if (seen && !turning) {
+				turning = true;
+				requestAnimationFrame(frame);
+			} else if (!seen) turning = false;
+		}).observe(system);
+		let settled = 0;
+		addEventListener("resize", () => {
+			clearTimeout(settled);
+			settled = setTimeout(() => {
+				measure();
+				draw(0);
+			}, 120);
+		});
+		measure();
 		draw(0);
 	}
 })();

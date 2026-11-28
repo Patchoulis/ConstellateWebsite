@@ -3,22 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Constellate: map a field of papers like a night sky</title>
+<title>Constellate: map a field of research like a night sky</title>
 <meta name="description" content="Constellate takes a conference's accepted papers or a range of arXiv, groups them into communities, and lets you explore them as a field of glowing clusters. Open source, and everything is computed on your own computer.">
-<meta name="theme-color" content="#07080d">
+<meta name="theme-color" content="#000000">
 <meta property="og:title" content="Constellate">
-<meta property="og:description" content="Map a field of papers like a night sky. Open source, runs on your own computer.">
+<meta property="og:description" content="Map a field of research like a night sky. Open source, runs on your own computer.">
 <meta property="og:image" content="assets/shots/graph.jpg">
 <meta property="og:type" content="website">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div class="stars" aria-hidden="true"><i></i><i></i><i></i></div>
 <a class="skip" href="#main">Skip to content</a>
 
 <header class="nav" id="nav">
   <a class="brand" href="#top" aria-label="Constellate, top of page">
-    <img src="assets/icon.svg" alt="" width="28" height="28">
+    <img src="assets/mark.svg" alt="" width="28" height="28">
     <span>Constellate</span>
   </a>
   <nav class="nav-links" aria-label="Sections">
@@ -42,7 +43,7 @@
   <canvas id="sky" aria-hidden="true"></canvas>
   <div class="hero-inner">
     <p class="eyebrow"><span class="dot"></span>Open source · MIT · Runs on your own computer</p>
-    <h1>Map a field of papers<br>like a <em>night sky</em>.</h1>
+    <h1>Map a field of research<br>like a <em>night sky</em>.</h1>
     <p class="lede">Constellate takes a conference's accepted papers, or everything submitted to arXiv in a date range, groups them into communities by what they are about, and draws the result as glowing clusters you can zoom into and read from.</p>
 
     <div class="hero-actions">
@@ -61,18 +62,11 @@
   </figure>
 </section>
 
-<section class="strip" aria-label="The run pictured on this page">
-  <div><b>15,741</b><span>papers in the run pictured</span></div>
-  <div><b>24</b><span>communities, 138 with sub-communities</span></div>
-  <div><b>9</b><span>conferences with official lists</span></div>
-  <div><b>0</b><span>accounts, servers or uploads needed</span></div>
-</section>
-
 <!-- ───────────── 01 Idea ───────────── -->
 <section class="section" id="idea">
   <header class="section-head">
     <p class="kicker">01 / The idea</p>
-    <h2>Thousands of papers.<br>One picture you can walk through.</h2>
+    <h2>A whole field of research.<br>One picture you can walk through.</h2>
     <p class="section-lede">A big conference accepts more papers than anyone can skim. Constellate reads every title and abstract, places similar papers next to each other, and shows you the shape of the whole field before you read a single PDF.</p>
   </header>
   <div class="trio">
@@ -331,8 +325,8 @@
         <p>In the sidebar, choose <b>Conferences</b> and tick the ones you want with a year, or choose <b>Date range</b> and pick arXiv categories. Then press <b>Run</b>. Each step shows its progress.</p>
         <p class="note">The first run downloads the embedding model, Qwen3-Embedding-0.6B, about 1.2 GB, once. A graphics card embeds about a thousand papers a minute. Without one the processor is used, at about a minute per hundred.</p>
         <div class="step-shots">
-          <figure class="window"><img class="zoomable" loading="lazy" src="assets/shots/newrun-conferences.jpg" width="875" height="950" alt="The conference picker, listing machine learning and computer vision conferences and where each list comes from."><figcaption>Conferences, and where each list comes from</figcaption></figure>
-          <figure class="window"><img class="zoomable" loading="lazy" src="assets/shots/newrun-dates.jpg" width="600" height="800" alt="The date range form with From and To dates and arXiv categories."><figcaption>Or a date range of arXiv</figcaption></figure>
+          <figure class="window"><img class="zoomable" loading="lazy" src="assets/shots/guide-conferences.jpg" width="875" height="950" alt="The conference picker, listing machine learning and computer vision conferences and where each list comes from."><figcaption>Conferences, and where each list comes from</figcaption></figure>
+          <figure class="window"><img class="zoomable" loading="lazy" src="assets/shots/guide-dates.jpg" width="600" height="800" alt="The date range form with From and To dates and arXiv categories."><figcaption>Or a date range of arXiv</figcaption></figure>
         </div>
       </div>
     </li>
@@ -527,7 +521,7 @@ npm run app</code></pre></div>
 </section>
 
 <section class="closing">
-  <img src="assets/icon.svg" alt="" width="72" height="72">
+  <canvas id="system" class="system" aria-hidden="true"></canvas>
   <h2>Find your corner of the sky.</h2>
   <div class="hero-actions">
     <a class="btn solid big" href="#download">Download Constellate</a>
@@ -539,7 +533,7 @@ npm run app</code></pre></div>
 
 <footer class="footer">
   <div>
-    <a class="brand" href="#top"><img src="assets/icon.svg" alt="" width="22" height="22"><span>Constellate</span></a>
+    <a class="brand" href="#top"><img src="assets/mark.svg" alt="" width="22" height="22"><span>Constellate</span></a>
     <p>Open source under the MIT licence. Icon orbits from Tabler Icons, MIT.</p>
   </div>
   <nav aria-label="Project links">
