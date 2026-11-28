@@ -688,10 +688,16 @@ void main(){
  vec3 lit=mix(vec3(1.,.66,.34),vec3(1.,.9,.68),exp(-out*9.))*glow*power;
  if(r>1.01){gl_FragColor=vec4(lit,min(1.,glow*power));return;}
  float z=sqrt(max(0.,1.-r*r));
- vec2 w=s*(1.+.45*(1.-z));
- float a=billow(w*3.2+vec2(t*.09,t*.04));
- float b=billow(w*6.5-vec2(t*.06,-t*.08)+a*1.5);
- float cells=1.-abs(2.*billow(w*9.+b*2.+vec2(0.,t*.05))-1.);
+ // the place on the ball that is seen here, as the ball turns: only its near side is ever looked up, and all of
+ // the pattern is laid on that one skin and turns with it
+ float turn=t*.09;
+ vec3 P=vec3(s.x*cos(turn)+z*sin(turn),s.y,z*cos(turn)-s.x*sin(turn));
+ vec2 w=P.xy+P.z*vec2(.83,.57);
+ // the pattern itself changes slowly where it is, which is the boiling
+ vec2 churn=vec2(t*.021,t*.034);
+ float a=billow(w*3.4+churn);
+ float b=billow(w*7.+a*1.5+churn*1.7);
+ float cells=1.-abs(2.*billow(w*10.+b*2.+churn*2.3)-1.);
  // each cell flickers a little in its own time
  float flicker=.5+.5*sin(t*2.6+a*31.+b*17.);
  float heat=.5*a+.5*b+.12*(cells-.5)+.05*flicker+.1*swell;

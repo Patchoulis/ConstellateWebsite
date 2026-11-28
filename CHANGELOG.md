@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-11-28
+
+### Fixed
+
+- The star looked hollow: part of its surface pattern moved one way and part the other, as if its far side showed
+  through. The whole pattern now turns together on one solid surface.
+
 ## [0.1.7] - 2026-11-28
 
 ### Changed
@@ -154,7 +161,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.8
 [0.1.7]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.7
 [0.1.6]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.6
 [0.1.5]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.5
