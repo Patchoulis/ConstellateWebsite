@@ -72,10 +72,10 @@ frames come slowly:
 | lite  | the same pictures about ten times a second; nothing answers the pointer | two processor cores or 2 GB of memory or fewer, or data saving on |
 | still | one picture                                                             | reduced motion asked for, or too slow for lite                    |
 
-Within the full tier there are three steps of `power` (2: a fine fluid for the gas; 1: a coarser one; 0: none),
-set from the device's cores and memory and lowered before the tier is. `?power=0`, `1` or `2` chooses one.
+Within the full tier there are three steps of `power` (2, 1, 0: how many of the screen's dots the gas is painted
+with), set from the device's cores and memory and lowered before the tier is. `?power=0`, `1` or `2` chooses one.
 
-The gas and the star are painted with WebGL 1 (the fluid also needs half-float textures, and is left out without them) where the browser has it on a real graphics card,
+The gas and the star are painted with WebGL 1 (no extensions) where the browser has it on a real graphics card,
 and on a plain canvas where it has not. To look at one tier, add `?sky=full`, `?sky=lite` or `?sky=still` to the
 address; `?gl=any` accepts a software imitation of a graphics card, for testing.
 

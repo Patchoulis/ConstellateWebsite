@@ -5,6 +5,19 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.6] - 2026-11-28
+
+### Changed
+
+- The gas of a nebula parts for the pointer where the pointer is, and only there: a small clearing, ragged at its
+  edge as smoke is, that closes in again once the pointer has gone and stays open while it rests. The gas beside it
+  is barely moved.
+- The stars give way to the pointer by much less.
+
+### Removed
+
+- The fluid that carried the gas about: it drew the gas of one cloud into another.
+
 ## [0.1.5] - 2026-11-28
 
 ### Added
@@ -130,7 +143,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.5...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.6...HEAD
+[0.1.6]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.6
 [0.1.5]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.5
 [0.1.4]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.4
 [0.1.3]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.3
