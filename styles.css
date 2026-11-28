@@ -1543,16 +1543,16 @@ html {
 	background: rgba(0, 0, 0, 0.72);
 }
 
-/* ── The small solar system at the end of the page (drawn by script.js) ── */
+/* ── The star and its two moons at the end of the page (drawn by script.js) ── */
 .system {
 	display: block;
-	width: min(760px, 100%);
-	aspect-ratio: 16 / 9;
+	width: min(560px, 100%);
+	aspect-ratio: 2 / 1;
 	margin: 0 auto 4px;
 }
 @media (max-width: 560px) {
 	.system {
-		aspect-ratio: 4 / 3;
+		aspect-ratio: 16 / 10;
 	}
 }
 

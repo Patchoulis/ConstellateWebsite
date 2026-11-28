@@ -348,6 +348,8 @@
 			canvas.width = Math.round(width * ratio);
 			canvas.height = Math.round(height * ratio);
 			seed = 20261128;
+			lattice = new Float32Array(GRID * GRID);
+			for (let i = 0; i < lattice.length; i++) lattice[i] = random();
 			nebulae = [];
 			dust = [];
 			sprites = {};
@@ -410,19 +412,95 @@
 			const g = clouds.getContext("2d");
 			g.scale(ratio, ratio);
 			g.globalCompositeOperation = "lighter";
-			for (const nebula of nebulae) {
-				for (const lobe of nebula.lobes) {
-					const gas = g.createRadialGradient(lobe.x, lobe.y, 0, lobe.x, lobe.y, lobe.reach * 1.5);
-					gas.addColorStop(0, `rgba(${lobe.tint}, 0.085)`);
-					gas.addColorStop(0.45, `rgba(${lobe.tint}, 0.035)`);
-					gas.addColorStop(1, `rgba(${lobe.tint}, 0)`);
-					g.fillStyle = gas;
-					g.beginPath();
-					g.arc(lobe.x, lobe.y, lobe.reach * 1.5, 0, 6.29);
-					g.fill();
+			for (const nebula of nebulae) cloud(g, nebula);
+			far(g, scale, narrow);
+		}
+
+		// Smooth noise, the same on every visit: a grid of fixed random values, eased between.
+		const GRID = 64;
+		let lattice = null;
+		function noise(x, y) {
+			const x0 = Math.floor(x);
+			const y0 = Math.floor(y);
+			const fx = x - x0;
+			const fy = y - y0;
+			const ex = fx * fx * (3 - 2 * fx);
+			const ey = fy * fy * (3 - 2 * fy);
+			const value = (ix, iy) => lattice[(((iy % GRID) + GRID) % GRID) * GRID + (((ix % GRID) + GRID) % GRID)];
+			const top = value(x0, y0) + (value(x0 + 1, y0) - value(x0, y0)) * ex;
+			const bottom = value(x0, y0 + 1) + (value(x0 + 1, y0 + 1) - value(x0, y0 + 1)) * ex;
+			return top + (bottom - top) * ey;
+		}
+		/** Noise laid over itself at finer and finer scales: the billowing of a cloud. */
+		function billow(x, y) {
+			let sum = 0;
+			let weight = 0.5;
+			for (let octave = 0; octave < 5; octave++) {
+				sum += weight * noise(x, y);
+				x = x * 2.03 + 11.7;
+				y = y * 2.03 + 5.3;
+				weight *= 0.5;
+			}
+			return sum / 0.96875;
+		}
+
+		/**
+		 * A nebula's gas, painted small and stretched smooth: billowing noise, bent by more noise so that it runs in
+		 * wisps and filaments, thick where the nebula's lobes are and gone beyond them, with dark lanes of dust
+		 * across it. Warm where it is dense, sea-green where it thins: the colours of a real one, and none of them purple.
+		 */
+		function cloud(g, nebula) {
+			const SIZE = 150;
+			const span = nebula.reach * 3.6;
+			const left = nebula.x - span / 2;
+			const top = nebula.y - span / 2;
+			const small = document.createElement("canvas");
+			small.width = small.height = SIZE;
+			const paint = small.getContext("2d");
+			const image = paint.createImageData(SIZE, SIZE);
+			const shift = nebula.breath * 9;
+			for (let py = 0; py < SIZE; py++) {
+				for (let px = 0; px < SIZE; px++) {
+					const wx = left + (px / SIZE) * span;
+					const wy = top + (py / SIZE) * span;
+					// how much of the nebula is here: near a lobe, and fading out past it
+					let body = 0;
+					for (const lobe of nebula.lobes) {
+						const d = ((wx - lobe.x) ** 2 + (wy - lobe.y) ** 2) / (lobe.reach * lobe.reach * 1.9);
+						body += Math.exp(-d * 1.5);
+					}
+					// ...and gone before the edge of the picture it is painted on, so no edge ever shows
+					const out = Math.hypot(px / SIZE - 0.5, py / SIZE - 0.5) * 2;
+					const edge = Math.min(1, Math.max(0, (1 - out) / 0.3));
+					body = Math.min(1, body) * edge * edge * (3 - 2 * edge);
+					if (body < 0.02) continue;
+					const u = (px / SIZE) * 3.1 + shift;
+					const v = (py / SIZE) * 3.1 + shift * 0.7;
+					// the bending that turns round billows into wisps
+					const bendX = billow(u + 1.7, v + 9.2);
+					const bendY = billow(u + 8.3, v + 2.8);
+					const gas = billow(u + 2.6 * bendX, v + 2.6 * bendY);
+					const threads = 1 - Math.abs(2 * billow(u * 2.1 + 3.1 * bendY, v * 2.1 + 3.1 * bendX) - 1);
+					const dust = billow(u * 1.4 + 20, v * 1.4 + 20 + 2 * bendX);
+					let thick = Math.max(0, gas - 0.36) * 2.6;
+					thick = thick * (0.55 + 0.75 * threads * threads) * body ** 1.25;
+					// lanes of dust in front of it
+					thick *= Math.min(1, Math.max(0, (dust - 0.3) * 3.4));
+					thick = Math.min(1, thick);
+					if (thick <= 0.004) continue;
+					const warm = Math.min(1, Math.max(0, (gas - 0.42) * 3 + (bendX - 0.5) * 1.4));
+					const core = Math.min(1, thick * thick * 1.5);
+					const at = (py * SIZE + px) * 4;
+					image.data[at] = 96 + (232 - 96) * warm + (255 - 232) * core * warm;
+					image.data[at + 1] = 176 + (168 - 176) * warm + 60 * core;
+					image.data[at + 2] = 186 + (104 - 186) * warm + 90 * core;
+					image.data[at + 3] = 255 * Math.min(0.4, thick * 0.5);
 				}
 			}
-			far(g, scale, narrow);
+			paint.putImageData(image, 0, 0);
+			g.imageSmoothingEnabled = true;
+			g.imageSmoothingQuality = "high";
+			g.drawImage(small, left, top, span, span);
 		}
 
 		/** A few far things, so the sky is not empty: a galaxy seen nearly edge-on, a planet with its dark side, a small moon. */
@@ -629,27 +707,23 @@
 		draw(0);
 	}
 
-	/* ───────── A small solar system at the end of the page: a sun, planets lit from its side, a belt of rock ───────── */
+	/* ───────── A star and its two small moons, at the end of the page ───────── */
 	const system = $("#system");
 	if (system && system.getContext) {
 		const context = system.getContext("2d");
-		// seen from a little above its plane: orbits are ellipses, and a planet passes behind the sun and in front of it
-		const TILT = 0.34;
-		// distance from the sun (a share of half the picture's width), size, colour, a year in seconds, where it starts
-		const PLANETS = [
-			{ orbit: 0.17, size: 2.6, colour: "#b9b3a8", year: 7, start: 0.6 },
-			{ orbit: 0.27, size: 4.4, colour: "#e3c98f", year: 12, start: 2.4 },
-			{ orbit: 0.39, size: 4.8, colour: "#9fb7c9", year: 19, start: 4.1, moon: true },
-			{ orbit: 0.51, size: 3.6, colour: "#c0714a", year: 30, start: 1.2 },
-			{ orbit: 0.74, size: 10.5, colour: "#d9b98a", year: 62, start: 5.3, bands: true },
-			{ orbit: 0.93, size: 8.2, colour: "#cdbf9c", year: 95, start: 3.2, rings: true },
+		// distance from the star (in the star's radii), size (the same), a turn in seconds, where it starts, and how
+		// its orbit lies: how flat it looks from here, and how far it leans
+		const MOONS = [
+			{ orbit: 2.5, size: 0.13, turn: 16, start: 0.9, flat: 0.3, lean: -0.22 },
+			{ orbit: 4.1, size: 0.085, turn: 34, start: 3.6, flat: 0.24, lean: 0.14 },
 		];
 		let width = 0;
 		let height = 0;
 		let ratio = 1;
-		let rocks = [];
+		let radius = 40;
+		let surface = null;
 
-		let seed = 7;
+		let seed = 11;
 		const random = () => {
 			seed = (seed * 1664525 + 1013904223) >>> 0;
 			return seed / 4294967296;
@@ -662,176 +736,131 @@
 			ratio = Math.min(devicePixelRatio || 1, 2);
 			system.width = Math.round(width * ratio);
 			system.height = Math.round(height * ratio);
-			seed = 7;
-			rocks = [];
-			for (let i = 0; i < 150; i++)
-				rocks.push({ orbit: 0.6 + random() * 0.06, angle: random() * 6.283, size: 0.4 + random() * 0.8, light: 0.25 + random() * 0.5 });
+			radius = Math.min(width * 0.095, height * 0.2);
+
+			// the star's surface, painted once: cells of hotter and cooler gas, wider than the star so it can turn
+			const side = Math.ceil(radius * 6);
+			surface = document.createElement("canvas");
+			surface.width = surface.height = side;
+			const g = surface.getContext("2d");
+			seed = 11;
+			for (let i = 0; i < 1400; i++) {
+				const x = random() * side;
+				const y = random() * side;
+				const reach = radius * (0.035 + random() * 0.085);
+				const hot = random() < 0.55;
+				const cell = g.createRadialGradient(x, y, 0, x, y, reach);
+				cell.addColorStop(0, hot ? "rgba(255, 246, 214, 0.5)" : "rgba(150, 70, 10, 0.42)");
+				cell.addColorStop(1, hot ? "rgba(255, 246, 214, 0)" : "rgba(150, 70, 10, 0)");
+				g.fillStyle = cell;
+				g.beginPath();
+				g.arc(x, y, reach, 0, 6.283);
+				g.fill();
+			}
 		}
 
-		/** Where something on `orbit` at `angle` is drawn, and how near it is (1 in front of the sun, -1 behind). */
-		function at(orbit, angle) {
-			const reach = orbit * (width / 2 - 14);
-			return { x: width / 2 + reach * Math.cos(angle), y: height / 2 + reach * Math.sin(angle) * TILT, near: Math.sin(angle) };
-		}
+		function star(t) {
+			const x = width / 2;
+			const y = height / 2;
+			// the light around it: close in, and gone within a radius or so
+			const glow = context.createRadialGradient(x, y, radius * 0.9, x, y, radius * 2.3);
+			glow.addColorStop(0, "rgba(255, 190, 110, 0.3)");
+			glow.addColorStop(0.3, "rgba(255, 170, 90, 0.09)");
+			glow.addColorStop(1, "rgba(255, 170, 90, 0)");
+			context.fillStyle = glow;
+			context.beginPath();
+			context.arc(x, y, radius * 2.3, 0, 6.283);
+			context.fill();
 
-		/** A sphere lit from the sun's side: bright where it faces the sun, dark where it faces away. */
-		function sphere(x, y, radius, colour, planet) {
-			const away = Math.hypot(x - width / 2, y - height / 2) || 1;
-			const towardX = (width / 2 - x) / away;
-			const towardY = (height / 2 - y) / away;
-			const lit = context.createRadialGradient(
-				x + towardX * radius * 0.55,
-				y + towardY * radius * 0.55,
-				radius * 0.05,
-				x,
-				y,
-				radius * 1.15,
-			);
-			lit.addColorStop(0, "#ffffff");
-			lit.addColorStop(0.18, colour);
-			lit.addColorStop(0.7, "#141210");
-			lit.addColorStop(1, "#000000");
-			context.fillStyle = lit;
+			// the disc: brightest in the middle, darker and redder toward its edge, as a real star looks
+			const disc = context.createRadialGradient(x, y, 0, x, y, radius);
+			disc.addColorStop(0, "#fff1c9");
+			disc.addColorStop(0.45, "#ffd27a");
+			disc.addColorStop(0.8, "#f5a544");
+			disc.addColorStop(0.96, "#c9701f");
+			disc.addColorStop(1, "#a85a16");
+			context.fillStyle = disc;
 			context.beginPath();
 			context.arc(x, y, radius, 0, 6.283);
 			context.fill();
-			if (planet && planet.bands && radius > 5) {
-				// the stripes of a giant, kept inside its disc
-				context.save();
-				context.beginPath();
-				context.arc(x, y, radius, 0, 6.283);
-				context.clip();
-				context.globalAlpha = 0.16;
-				context.fillStyle = "#3a2a18";
-				for (const band of [-0.5, -0.1, 0.32]) context.fillRect(x - radius, y + band * radius, radius * 2, radius * 0.16);
-				context.restore();
-			}
-		}
 
-		/** Half of a planet's rings: the far half is drawn before the planet, the near half after it. */
-		function rings(x, y, radius, near) {
+			// its surface, turning slowly, and darkened again at the edge so the star stays a ball
 			context.save();
-			context.translate(x, y);
-			context.rotate(-0.32);
-			context.scale(1, 0.34);
-			for (const [reach, light, thick] of [
-				[1.55, 0.5, 0.2],
-				[1.9, 0.32, 0.16],
-				[2.2, 0.16, 0.08],
-			]) {
-				context.strokeStyle = `rgba(224, 208, 170, ${light})`;
-				context.lineWidth = radius * thick * 3;
-				context.beginPath();
-				context.arc(0, 0, radius * reach, near ? 0 : Math.PI, near ? Math.PI : 6.283);
-				context.stroke();
-			}
-			context.restore();
-		}
-
-		function planet(body, t) {
-			const angle = body.start + (t / body.year) * 6.283;
-			const place = at(body.orbit, angle);
-			const radius = body.size * 1.5 * (1 + 0.16 * place.near) * Math.min(1, width / 620 + 0.2);
-			// the stretch of orbit it has just travelled, fading behind it
-			const reach = body.orbit * (width / 2 - 14);
-			for (let i = 1; i <= 22; i++) {
-				const before = at(body.orbit, angle - i * 0.022);
-				context.globalAlpha = 0.22 * (1 - i / 22);
-				context.fillStyle = "#ffffff";
-				context.fillRect(before.x, before.y, 1, 1);
-			}
+			context.beginPath();
+			context.arc(x, y, radius, 0, 6.283);
+			context.clip();
+			const side = surface.width;
+			const slide = (t * radius * 0.018) % (side / 2);
+			context.globalAlpha = 0.24;
+			context.drawImage(surface, x - side / 2 + slide, y - side / 2 + Math.sin(t * 0.05) * radius * 0.12, side, side);
+			context.drawImage(surface, x - side - side / 2 + slide + side / 2, y - side / 2 + radius * 0.7, side, side);
 			context.globalAlpha = 1;
-			if (body.rings) rings(place.x, place.y, radius, false);
-			sphere(place.x, place.y, radius, body.colour, body);
-			if (body.rings) rings(place.x, place.y, radius, true);
-			if (body.moon) {
-				const round = t * 1.7;
-				sphere(
-					place.x + Math.cos(round) * radius * 2.6,
-					place.y + Math.sin(round) * radius * 2.6 * TILT * 1.4,
-					Math.max(1, radius * 0.27),
-					"#c9c9c9",
-				);
-			}
-			return reach;
+			const limb = context.createRadialGradient(x, y, radius * 0.55, x, y, radius);
+			limb.addColorStop(0, "rgba(120, 50, 0, 0)");
+			limb.addColorStop(0.85, "rgba(120, 50, 0, 0.28)");
+			limb.addColorStop(1, "rgba(90, 35, 0, 0.62)");
+			context.fillStyle = limb;
+			context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+			context.restore();
 		}
 
-		function sun(t) {
-			const x = width / 2;
-			const y = height / 2;
-			const core = Math.max(9, width * 0.03);
-			const breath = 1 + 0.05 * Math.sin(t * 1.3) + 0.03 * Math.sin(t * 3.1);
-			context.globalCompositeOperation = "lighter";
-			const corona = context.createRadialGradient(x, y, core * 0.4, x, y, core * 7 * breath);
-			corona.addColorStop(0, "rgba(255, 232, 170, 0.75)");
-			corona.addColorStop(0.16, "rgba(255, 205, 100, 0.3)");
-			corona.addColorStop(0.45, "rgba(255, 190, 80, 0.07)");
-			corona.addColorStop(1, "rgba(255, 190, 80, 0)");
-			context.fillStyle = corona;
+		/** Where a moon is at `t`, and whether it is on the near side of its orbit. */
+		function where(moon, t) {
+			const angle = moon.start + (t / moon.turn) * 6.283;
+			const reach = moon.orbit * radius;
+			const flatX = reach * Math.cos(angle);
+			const flatY = reach * Math.sin(angle) * moon.flat;
+			return {
+				x: width / 2 + flatX * Math.cos(moon.lean) - flatY * Math.sin(moon.lean),
+				y: height / 2 + flatX * Math.sin(moon.lean) + flatY * Math.cos(moon.lean),
+				near: Math.sin(angle) > 0,
+				depth: Math.sin(angle),
+			};
+		}
+
+		/** A small grey moon: lit on the side that faces the star, dark on the other. */
+		function moon(body, t) {
+			const place = where(body, t);
+			const size = Math.max(1.6, body.size * radius * (1 + 0.12 * place.depth));
+			const away = Math.hypot(place.x - width / 2, place.y - height / 2) || 1;
+			const towardX = (width / 2 - place.x) / away;
+			const towardY = (height / 2 - place.y) / away;
+			// seen from the near side, most of the lit half faces away from us; from the far side, toward us
+			const facing = place.near ? 0.75 : 0.25;
+			const lit = context.createRadialGradient(
+				place.x + towardX * size * facing,
+				place.y + towardY * size * facing,
+				size * 0.05,
+				place.x,
+				place.y,
+				size * 1.2,
+			);
+			lit.addColorStop(0, "#f3ead9");
+			lit.addColorStop(0.3, "#9d9689");
+			lit.addColorStop(0.72, "#1c1a17");
+			lit.addColorStop(1, "#000000");
+			context.fillStyle = lit;
 			context.beginPath();
-			context.arc(x, y, core * 7 * breath, 0, 6.283);
-			context.fill();
-			// faint rays that turn
-			context.save();
-			context.translate(x, y);
-			context.rotate(t * 0.05);
-			for (let i = 0; i < 8; i++) {
-				context.rotate(6.283 / 8);
-				const ray = context.createLinearGradient(core, 0, core * (3.4 + (i % 2) * 1.4) * breath, 0);
-				ray.addColorStop(0, "rgba(255, 225, 150, 0.22)");
-				ray.addColorStop(1, "rgba(255, 225, 150, 0)");
-				context.fillStyle = ray;
-				context.beginPath();
-				context.moveTo(core * 0.8, -core * 0.16);
-				context.lineTo(core * (3.4 + (i % 2) * 1.4) * breath, 0);
-				context.lineTo(core * 0.8, core * 0.16);
-				context.fill();
-			}
-			context.restore();
-			context.globalCompositeOperation = "source-over";
-			const disc = context.createRadialGradient(x - core * 0.2, y - core * 0.2, 0, x, y, core);
-			disc.addColorStop(0, "#fffdf2");
-			disc.addColorStop(0.55, "#ffe9a6");
-			disc.addColorStop(1, "#ffc75a");
-			context.fillStyle = disc;
-			context.beginPath();
-			context.arc(x, y, core, 0, 6.283);
+			context.arc(place.x, place.y, size, 0, 6.283);
 			context.fill();
 		}
 
 		function draw(time) {
-			const t = time / 1000 + 40;
+			const t = time / 1000 + 20;
 			context.setTransform(ratio, 0, 0, ratio, 0, 0);
 			context.clearRect(0, 0, width, height);
-
-			// the orbits themselves, faint
+			// the paths the moons keep to, barely there
 			context.lineWidth = 1;
-			for (const body of PLANETS) {
-				const reach = body.orbit * (width / 2 - 14);
-				context.strokeStyle = "rgba(255, 255, 255, 0.075)";
+			context.strokeStyle = "rgba(255, 255, 255, 0.06)";
+			for (const body of MOONS) {
 				context.beginPath();
-				context.ellipse(width / 2, height / 2, reach, reach * TILT, 0, 0, 6.283);
+				context.ellipse(width / 2, height / 2, body.orbit * radius, body.orbit * radius * body.flat, body.lean, 0, 6.283);
 				context.stroke();
 			}
-
-			const belt = (front) => {
-				for (const rock of rocks) {
-					const place = at(rock.orbit, rock.angle + t * 0.035);
-					if (place.near > 0 !== front) continue;
-					context.globalAlpha = rock.light * (0.7 + 0.3 * place.near);
-					context.fillStyle = "#cfc6b4";
-					context.fillRect(place.x, place.y, rock.size, rock.size);
-				}
-				context.globalAlpha = 1;
-			};
-			const behind = (body) => Math.sin(body.start + (t / body.year) * 6.283) < 0;
-
-			// what is behind the sun, the sun, then what is in front of it
-			belt(false);
-			for (const body of PLANETS) if (behind(body)) planet(body, t);
-			sun(t);
-			belt(true);
-			for (const body of PLANETS) if (!behind(body)) planet(body, t);
+			// a moon on the far side of its orbit goes behind the star
+			for (const body of MOONS) if (!where(body, t).near) moon(body, t);
+			star(t);
+			for (const body of MOONS) if (where(body, t).near) moon(body, t);
 		}
 
 		let turning = false;
