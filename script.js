@@ -683,9 +683,9 @@ void main(){
  float breath=.5+.5*sin(t*1.7)*sin(t*.61);
  float power=1.+.55*swell+.08*breath;
  // its light: a tight bright rim of it, and a wider glow that reaches further when the star swells
- float out=max(r,1.)-1.;
- float glow=(.5*exp(-out*13.)+(.3+.26*swell)*exp(-out*(3.3-1.*swell)))*smoothstep(2.38,1.6,r);
- vec3 lit=mix(vec3(1.,.66,.34),vec3(1.,.9,.68),exp(-out*9.))*glow*power;
+ float beyond=max(r,1.)-1.;
+ float glow=(.5*exp(-beyond*13.)+(.3+.26*swell)*exp(-beyond*(3.3-1.*swell)))*smoothstep(2.38,1.6,r);
+ vec3 lit=mix(vec3(1.,.66,.34),vec3(1.,.9,.68),exp(-beyond*9.))*glow*power;
  if(r>1.01){gl_FragColor=vec4(lit,min(1.,glow*power));return;}
  float z=sqrt(max(0.,1.-r*r));
  // the place on the ball that is seen here, as the ball turns: only its near side is ever looked up, and all of
@@ -1439,8 +1439,8 @@ void main(){
 			context.arc(x, y, radius, 0, 6.283);
 			context.fill();
 
-			// its surface boils: two sheets of hotter and cooler cells slide over each other, at different speeds
-			// and in different directions, so the pattern is never the same twice
+			// its surface boils: two sheets of hotter and cooler cells slide over each other, the same way at different
+			// speeds, so the pattern is never the same twice and neither sheet seems to be the far side of the star
 			context.save();
 			context.beginPath();
 			context.arc(x, y, radius, 0, 6.283);
@@ -1448,7 +1448,7 @@ void main(){
 			const side = radius * 3.2;
 			for (const [pace, rise, alpha, turn] of [
 				[0.11, 0.05, 0.55, 0],
-				[-0.07, -0.09, 0.42, 1.9],
+				[0.07, 0.085, 0.42, 1.9],
 			]) {
 				const slideX = (((t * pace * side) % side) + side) % side;
 				const slideY = (((t * rise * side) % side) + side) % side;

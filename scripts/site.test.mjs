@@ -92,3 +92,18 @@ test("the shapes of secrets: no empty line (it would match everything), and they
 		true,
 	);
 });
+
+test("the shaders name nothing by a word the shading language keeps for itself", () => {
+	// a graphics card refuses such a shader, and the page then draws the plain way without saying so: "out" was once
+	// the name of a number, and only real hardware noticed
+	const kept =
+		"attribute const uniform varying break continue do for while if else in out inout float int void bool true false lowp mediump highp precision invariant discard return mat2 mat3 mat4 vec2 vec3 vec4 ivec2 ivec3 ivec4 bvec2 bvec3 bvec4 sampler2D samplerCube struct asm class union enum typedef template this packed goto switch default inline noinline volatile public static extern external interface flat long short double half fixed unsigned superp input output hvec2 hvec3 hvec4 dvec2 dvec3 dvec4 fvec2 fvec3 fvec4 sampler1D sampler3D sampler1DShadow sampler2DShadow sampler2DRect sampler3DRect sampler2DRectShadow sizeof cast namespace using";
+	const named = [...read("script.js").matchAll(/\b(?:float|int|bool|vec[234]|mat[234])\s+([A-Za-z_]\w*)\s*[=;,(]/g)].map(
+		(found) => found[1],
+	);
+	assert.equal(named.length > 20, true);
+	assert.deepEqual(
+		named.filter((name) => kept.split(" ").includes(name)),
+		[],
+	);
+});

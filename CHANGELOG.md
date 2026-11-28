@@ -5,6 +5,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-11-28
+
+### Fixed
+
+- Since 0.1.7 the star had been drawn the older, plain way on real graphics cards, because of a mistake in how the
+  new one was written: so the star that gives off light, and its single solid surface, had not in fact been shown.
+  They are now.
+- The plain star, still used where there is no graphics card to paint with, no longer looks hollow either.
+
 ## [0.1.8] - 2026-11-28
 
 ### Fixed
@@ -161,7 +170,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.9
 [0.1.8]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.8
 [0.1.7]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.7
 [0.1.6]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.6
