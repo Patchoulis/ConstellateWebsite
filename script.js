@@ -340,6 +340,11 @@
 		let turned = 0;
 		let settle = 0;
 		let from = scrollY;
+		// where a glide is going (which stop, and which way), and how much more the wheel has turned since it set off
+		let aim = 0;
+		let heading = 0;
+		let more = 0;
+		let retargeted = 0;
 		/** Where the page can rest: the top of each section, and the picture of the app in the middle of the screen. */
 		const stops = () => {
 			const most = document.documentElement.scrollHeight - innerHeight;
@@ -357,7 +362,7 @@
 			const start = scrollY;
 			const far = to - start;
 			if (Math.abs(far) < 2) return;
-			const long = Math.max(520, Math.min(1000, 420 + Math.abs(far) * 0.55));
+			const long = Math.max(360, Math.min(680, 280 + Math.abs(far) * 0.4));
 			const began = performance.now();
 			const root = document.documentElement;
 			root.style.scrollBehavior = "auto";
@@ -403,8 +408,26 @@
 				if (!snaps.matches || reduced || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
 				if (lightboxOpen()) return;
 				const now = performance.now();
-				if (gliding || now - rested < 260) {
-					// a turn of the wheel is one section: what is left of it does not carry the page on
+				if (gliding) {
+					// the wheel is still being turned: the page carries on to the section after, or turns back
+					event.preventDefault();
+					const turn = Math.sign(event.deltaY);
+					more = turn === heading ? more + Math.abs(event.deltaY) : 400;
+					if (turn && more > 150 && now - retargeted > 170) {
+						const known = stops();
+						const onward = Math.max(0, Math.min(known.length - 1, aim + turn));
+						more = 0;
+						retargeted = now;
+						if (onward !== aim) {
+							aim = onward;
+							heading = turn;
+							glide(known[aim].at);
+						}
+					}
+					return;
+				}
+				if (now - rested < 110) {
+					// what is left of the turn that brought the page here does not carry it on
 					event.preventDefault();
 					return;
 				}
@@ -420,6 +443,10 @@
 				let next = at;
 				if (Math.abs(all[at].at - scrollY) < 6 || Math.sign(all[at].at - scrollY) !== way) next = at + way;
 				next = Math.max(0, Math.min(all.length - 1, next));
+				aim = next;
+				heading = way;
+				more = 0;
+				retargeted = now;
 				glide(all[next].at);
 			},
 			{ passive: false },
@@ -468,12 +495,18 @@
 		(navigator.deviceMemory || 8) <= 2 ||
 		Boolean(navigator.connection && navigator.connection.saveData);
 	let tier = asked ? asked[1] : reduced ? "still" : weak ? "lite" : "full";
+	// Within "full", how much is spent on the gas: 2, a fine fluid; 1, a coarser one on a smaller picture; 0, no fluid
+	// (the gas still parts for the pointer, more simply). A device starts where its hardware suggests and is taken
+	// down a step at a time while frames come slowly, before it is ever given the film. `?power=0|1|2` chooses.
+	const wanted = /[?&]power=([012])\b/.exec(location.search);
+	let power = wanted ? Number(wanted[1]) : (navigator.hardwareConcurrency || 8) >= 8 && (navigator.deviceMemory || 8) >= 8 ? 2 : 1;
 	const LITE_GAP = 100; // milliseconds between the frames of the film
 	function lower(to) {
 		tier = to;
 		document.documentElement.dataset.tier = to;
 	}
 	lower(tier);
+	document.documentElement.dataset.power = String(power);
 
 	/**
 	 * Draws `draw` while `element` is on screen, at the pace of the device's tier, and watches how long frames take:
@@ -490,8 +523,11 @@
 			last = time;
 			if (gaps.length >= 45 && !asked) {
 				const middle = gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 2)];
-				if (tier === "full" && middle > 30) lower("lite");
-				else if (tier === "lite" && middle > LITE_GAP * 2.5) lower("still");
+				if (tier === "full" && middle > 24) {
+					if (power > 0 && !wanted) power -= 1;
+					else if (middle > 30) lower("lite");
+					document.documentElement.dataset.power = String(power);
+				} else if (tier === "lite" && middle > LITE_GAP * 2.5) lower("still");
 				gaps = [];
 			}
 			draw(time);
@@ -544,27 +580,30 @@
 			return gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? shader : null;
 		};
 		const precise = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+		const precision = `precision ${precise && precise.precision > 0 ? "highp" : "mediump"} float;\n`;
 		const corners = compiled(gl.VERTEX_SHADER, "attribute vec2 corner;void main(){gl_Position=vec4(corner,0.,1.);}");
-		const paint = compiled(
-			gl.FRAGMENT_SHADER,
-			`precision ${precise && precise.precision > 0 ? "highp" : "mediump"} float;\n${NOISE}\n${fragment}`,
-		);
-		if (!corners || !paint) return null;
-		const program = gl.createProgram();
-		gl.attachShader(program, corners);
-		gl.attachShader(program, paint);
-		gl.linkProgram(program);
-		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
-		gl.useProgram(program);
+		/** A program of this picture's: `source` painted over the whole of whatever is drawn into. */
+		const build = (source, uniforms, noisy) => {
+			const paint = compiled(gl.FRAGMENT_SHADER, precision + (noisy ? NOISE : "") + source);
+			if (!corners || !paint) return null;
+			const program = gl.createProgram();
+			gl.attachShader(program, corners);
+			gl.attachShader(program, paint);
+			gl.bindAttribLocation(program, 0, "corner");
+			gl.linkProgram(program);
+			if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+			const at = {};
+			for (const name of uniforms) at[name] = gl.getUniformLocation(program, name);
+			return { program, at };
+		};
+		const main = build(fragment, names, true);
+		if (!main) return null;
 		// one triangle that covers the whole picture
 		gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
 		gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-		const corner = gl.getAttribLocation(program, "corner");
-		gl.enableVertexAttribArray(corner);
-		gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
-		const at = {};
-		for (const name of names) at[name] = gl.getUniformLocation(program, name);
-		const picture = { canvas: made, gl, at, lost: false };
+		gl.enableVertexAttribArray(0);
+		gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+		const picture = { canvas: made, gl, at: main.at, build, lost: false };
 		// a graphics card can be taken away (another tab, a driver): the plain way of drawing takes over
 		made.addEventListener("webglcontextlost", (event) => {
 			event.preventDefault();
@@ -573,10 +612,15 @@
 		picture.size = (w, h) => {
 			made.width = w;
 			made.height = h;
-			gl.viewport(0, 0, w, h);
+		};
+		/** Makes this picture's own program the one in use, drawing onto its canvas. */
+		picture.ready = () => {
+			gl.useProgram(main.program);
+			gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			gl.viewport(0, 0, made.width, made.height);
 		};
 		picture.paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
-		gl.viewport(0, 0, width, height);
+		picture.ready();
 		return picture;
 	}
 
@@ -596,7 +640,7 @@ float billow(vec2 p){float s=0.,w=.5;for(int i=0;i<4;i++){s+=w*noise(p);p=p*2.03
 #define FLOOR .34
 #define GAIN 4.4
 #define CAP .2
-uniform vec2 uSize;uniform float uTime;uniform float uDot;uniform vec3 uNebula[7];uniform vec4 uTrail[8];uniform vec2 uPush[8];
+uniform vec2 uSize;uniform float uTime;uniform float uDot;uniform vec3 uNebula[7];uniform vec4 uTrail[8];uniform vec2 uPush[8];uniform sampler2D uFlow;uniform float uFluid;
 void main(){
  vec2 p=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y)/uSize.y;
  float body=0.;
@@ -606,6 +650,8 @@ void main(){
  vec2 q=p;float cleared=0.,rush=0.;
  for(int i=0;i<8;i++){vec2 d=p-uTrail[i].xy;float age=uTrail[i].z;float g=exp(-dot(d,d)/(4200.*uDot*uDot))*(1.-age);
   float f=exp(-3.*age)*cos(5.*age);q-=(d*1.5+uPush[i]*.03)*g*f;cleared+=g*max(f,0.);rush+=g*max(-f,0.);}
+ vec4 flow=texture2D(uFlow,gl_FragCoord.xy/uSize)*uFluid;
+ q-=vec2(flow.x*uSize.x/uSize.y,-flow.y);cleared+=flow.z;
  float t=uTime*.02;
  vec2 u=q/(uDot*GRAIN);
  vec2 bend=vec2(billow(u+vec2(1.7,9.2)+t),billow(u+vec2(8.3,2.8)-t));
@@ -644,6 +690,182 @@ void main(){
  gl_FragColor=vec4(mix(lit,c,edge),mix(glow,1.,edge));
 }`;
 
+	// ── The fluid: a small grid the graphics card works out, a few times smaller than the screen ──
+	// How the gas is flowing at each place (MOVE carries the flow along itself and adds the pointer's push and the
+	// pull of gas into where it has been cleared); then no gas is made or lost (APART, PRESS, EASE: the flow is evened
+	// out, which is what makes it curl round the pointer instead of piling up); then the gas itself is carried by the
+	// flow (MOVE again: how far each bit has been moved from its place, and how much has been cleared away).
+	const MOVE = `
+uniform sampler2D uField;uniform sampler2D uVel;uniform sampler2D uState;uniform vec2 uTexel;uniform float uDt;uniform vec4 uKeep;
+uniform float uCarry;uniform vec4 uSplat;uniform vec3 uAdd;uniform float uRadial;uniform float uInflow;uniform float uAspect;
+void main(){vec2 uv=gl_FragCoord.xy*uTexel;vec2 v=texture2D(uVel,uv).xy;
+ vec4 f=texture2D(uField,uv-v*uDt)*uKeep;
+ f.xy+=v*uDt*uCarry;
+ vec2 d=uv-uSplat.xy;d.x*=uAspect;float g=exp(-dot(d,d)/uSplat.z)*uSplat.w;
+ f.xyz+=uAdd*g;
+ f.xy+=d/(length(d)+.0001)*g*uRadial*vec2(1./uAspect,1.);
+ if(uInflow>0.){float l=texture2D(uState,uv-vec2(uTexel.x,0.)).z,r=texture2D(uState,uv+vec2(uTexel.x,0.)).z;
+  float b=texture2D(uState,uv-vec2(0.,uTexel.y)).z,t=texture2D(uState,uv+vec2(0.,uTexel.y)).z;
+  f.xy+=vec2(r-l,t-b)*uInflow*uDt;}
+ f.z=clamp(f.z,0.,1.);
+ gl_FragColor=f;}`;
+	const APART = `
+uniform sampler2D uVel;uniform vec2 uTexel;
+void main(){vec2 uv=gl_FragCoord.xy*uTexel;
+ float l=texture2D(uVel,uv-vec2(uTexel.x,0.)).x,r=texture2D(uVel,uv+vec2(uTexel.x,0.)).x;
+ float b=texture2D(uVel,uv-vec2(0.,uTexel.y)).y,t=texture2D(uVel,uv+vec2(0.,uTexel.y)).y;
+ gl_FragColor=vec4(.5*(r-l+t-b),0.,0.,1.);}`;
+	const PRESS = `
+uniform sampler2D uPressure;uniform sampler2D uSpread;uniform vec2 uTexel;
+void main(){vec2 uv=gl_FragCoord.xy*uTexel;
+ float l=texture2D(uPressure,uv-vec2(uTexel.x,0.)).x,r=texture2D(uPressure,uv+vec2(uTexel.x,0.)).x;
+ float b=texture2D(uPressure,uv-vec2(0.,uTexel.y)).x,t=texture2D(uPressure,uv+vec2(0.,uTexel.y)).x;
+ gl_FragColor=vec4((l+r+b+t-texture2D(uSpread,uv).x)*.25,0.,0.,1.);}`;
+	const EASE = `
+uniform sampler2D uVel;uniform sampler2D uPressure;uniform vec2 uTexel;
+void main(){vec2 uv=gl_FragCoord.xy*uTexel;
+ float l=texture2D(uPressure,uv-vec2(uTexel.x,0.)).x,r=texture2D(uPressure,uv+vec2(uTexel.x,0.)).x;
+ float b=texture2D(uPressure,uv-vec2(0.,uTexel.y)).x,t=texture2D(uPressure,uv+vec2(0.,uTexel.y)).x;
+ vec2 v=texture2D(uVel,uv).xy-.5*vec2(r-l,t-b);
+ gl_FragColor=vec4(v,0.,1.);}`;
+
+	/**
+	 * The fluid of one painted picture, or null where the graphics card cannot keep the numbers it needs (it wants
+	 * textures of half-precision numbers that can be drawn into and read smoothly; nearly every card has them, and
+	 * where one has not, the gas answers the pointer in the simpler way it did before).
+	 */
+	function fluid(picture, wide, tall) {
+		const gl = picture.gl;
+		const half = gl.getExtension("OES_texture_half_float");
+		if (!half || !gl.getExtension("OES_texture_half_float_linear")) return null;
+		const sheet = () => {
+			const texture = gl.createTexture();
+			gl.bindTexture(gl.TEXTURE_2D, texture);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, wide, tall, 0, gl.RGBA, half.HALF_FLOAT_OES, null);
+			const buffer = gl.createFramebuffer();
+			gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
+			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+			if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return null;
+			gl.clearColor(0, 0, 0, 0);
+			gl.clear(gl.COLOR_BUFFER_BIT);
+			return { texture, buffer };
+		};
+		// two of each, read from one and written to the other, then swapped
+		const pair = () => {
+			const read = sheet();
+			const write = sheet();
+			return read && write ? { read, write } : null;
+		};
+		const turn = (both) => {
+			const was = both.read;
+			both.read = both.write;
+			both.write = was;
+		};
+		const speed = pair();
+		const state = pair();
+		const pressure = pair();
+		const spread = sheet();
+		const move = picture.build(MOVE, [
+			"uField",
+			"uVel",
+			"uState",
+			"uTexel",
+			"uDt",
+			"uKeep",
+			"uCarry",
+			"uSplat",
+			"uAdd",
+			"uRadial",
+			"uInflow",
+			"uAspect",
+		]);
+		const apart = picture.build(APART, ["uVel", "uTexel"]);
+		const press = picture.build(PRESS, ["uPressure", "uSpread", "uTexel"]);
+		const ease = picture.build(EASE, ["uVel", "uPressure", "uTexel"]);
+		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+		if (!speed || !state || !pressure || !spread || !move || !apart || !press || !ease) return null;
+
+		const into = (program, target) => {
+			gl.useProgram(program.program);
+			gl.bindFramebuffer(gl.FRAMEBUFFER, target.buffer);
+			gl.viewport(0, 0, wide, tall);
+			gl.uniform2f(program.at.uTexel, 1 / wide, 1 / tall);
+			return program.at;
+		};
+		const from = (unit, texture, where) => {
+			gl.activeTexture(gl.TEXTURE0 + unit);
+			gl.bindTexture(gl.TEXTURE_2D, texture);
+			gl.uniform1i(where, unit);
+		};
+		const done = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+		return {
+			/** The gas as it stands: how far it has been moved (x, y) and how much has been cleared (z). */
+			texture: () => state.read.texture,
+			/**
+			 * One moment on. `hand` is the pointer: whether it is there, where (0 to 1 across and up), how fast it is
+			 * going (the same, a second), how round a dot is here, and whether it has just burst outward (a click).
+			 */
+			step(dt, hand) {
+				const reach = hand.reach * hand.reach;
+				// the flow: carried along itself, pushed by the pointer, and drawn into what has been cleared
+				let at = into(move, speed.write);
+				from(0, speed.read.texture, at.uField);
+				from(1, speed.read.texture, at.uVel);
+				from(2, state.read.texture, at.uState);
+				const lasting = Math.pow(0.3, dt);
+				gl.uniform1f(at.uDt, dt);
+				gl.uniform4f(at.uKeep, lasting, lasting, 1, 1);
+				gl.uniform1f(at.uCarry, 0);
+				gl.uniform4f(at.uSplat, hand.x, hand.y, reach, hand.on ? 1 : 0);
+				gl.uniform3f(at.uAdd, hand.vx * 0.36, hand.vy * 0.36, 0);
+				gl.uniform1f(at.uRadial, hand.burst ? 1.6 : Math.min(0.5, Math.hypot(hand.vx, hand.vy) * 0.12));
+				gl.uniform1f(at.uInflow, 0.5);
+				gl.uniform1f(at.uAspect, hand.aspect);
+				done();
+				turn(speed);
+				// no gas is made or lost: the flow is evened out
+				at = into(apart, spread);
+				from(0, speed.read.texture, at.uVel);
+				done();
+				for (let i = 0; i < hand.rounds; i++) {
+					at = into(press, pressure.write);
+					from(0, pressure.read.texture, at.uPressure);
+					from(1, spread.texture, at.uSpread);
+					done();
+					turn(pressure);
+				}
+				at = into(ease, speed.write);
+				from(0, speed.read.texture, at.uVel);
+				from(1, pressure.read.texture, at.uPressure);
+				done();
+				turn(speed);
+				// the gas: carried by the flow, drifting back to its place; and cleared where the pointer is, for as
+				// long as it is there
+				at = into(move, state.write);
+				from(0, state.read.texture, at.uField);
+				from(1, speed.read.texture, at.uVel);
+				from(2, state.read.texture, at.uState);
+				const back = Math.pow(0.5, dt);
+				gl.uniform1f(at.uDt, dt);
+				gl.uniform4f(at.uKeep, back, back, Math.pow(0.12, dt), 1);
+				gl.uniform1f(at.uCarry, 1);
+				gl.uniform4f(at.uSplat, hand.x, hand.y, reach, hand.on ? 1 : 0);
+				gl.uniform3f(at.uAdd, 0, 0, 6 * dt);
+				gl.uniform1f(at.uRadial, 0);
+				gl.uniform1f(at.uInflow, 0);
+				gl.uniform1f(at.uAspect, hand.aspect);
+				done();
+				turn(state);
+				gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+			},
+		};
+	}
+
 	/* ───────── The sky: nebulae with stars inside, where a constellation draws itself now and then or under the pointer ───────── */
 	const canvas = $("#sky");
 	if (canvas && canvas.getContext) {
@@ -664,6 +886,12 @@ void main(){
 		let streaks = [];
 		// the gas, where the graphics card paints it, and where the pointer has lately been in it
 		let gas = null;
+		let flowing = null;
+		let fitted = -1;
+		let burst = false;
+		// rings that spread from a click, lighting the stars as they pass
+		let ripples = [];
+		let clock = 0;
 		let lobes = new Float32Array(21);
 		const trail = [];
 		const spots = new Float32Array(32);
@@ -790,10 +1018,18 @@ void main(){
 			const g = clouds.getContext("2d");
 			g.scale(ratio, ratio);
 			g.globalCompositeOperation = "lighter";
-			gas = gas || shaded(2, 2, GAS, ["uSize", "uTime", "uDot", "uNebula", "uTrail", "uPush"]);
+			if (!gas) {
+				gas = shaded(2, 2, GAS, ["uSize", "uTime", "uDot", "uNebula", "uTrail", "uPush", "uFlow", "uFluid"]);
+				if (gas) {
+					// the gas is a layer of its own under the stars: the graphics card shows it without it being copied
+					gas.canvas.id = "gas";
+					gas.canvas.setAttribute("aria-hidden", "true");
+					canvas.before(gas.canvas);
+				}
+			}
 			if (gas) {
-				// the gas is soft, so half the screen's dots are plenty for it
-				const across = Math.min(960, Math.max(2, Math.round(width * 0.5)));
+				// the gas is soft, so half the screen's dots are plenty for it, and fewer on a device with less to spare
+				const across = Math.min(960, Math.max(2, Math.round(width * [0.34, 0.42, 0.5][power])));
 				gas.size(across, Math.max(2, Math.round((height * across) / width)));
 				lobes = new Float32Array(21).fill(-9);
 				nebulae
@@ -801,6 +1037,10 @@ void main(){
 					.forEach((nebula, index) => lobes.set([nebula.x / height, nebula.y / height, (nebula.reach / height) * 0.9], index * 3));
 				for (let i = nebulae.length; i < 7; i++) lobes[i * 3 + 2] = 0.001;
 				trail.length = 0;
+				// the fluid's grid: a dot of it for every nine or so of the screen's
+				const wide = Math.max(48, Math.min(224, Math.round(width / (power === 2 ? 9 : 14))));
+				flowing = power > 0 ? fluid(gas, wide, Math.max(32, Math.min(320, Math.round((wide * height) / width)))) : null;
+				fitted = power;
 			} else {
 				// no graphics card to paint with: the gas is painted once as two sheets, which are moved
 				for (const nebula of nebulae) nebula.sheets = [cloud(nebula, 0), cloud(nebula, 1)];
@@ -978,15 +1218,38 @@ void main(){
 			pointer.lastX = pointer.x;
 			pointer.lastY = pointer.y;
 			pointer.seen = pointer.on;
+			clock = t;
+			// the device has been found to have less to spare than it seemed: the gas is fitted to it again
+			if (gas && fitted !== power) build();
 			if (gas && !gas.lost) {
-				// where the pointer has lately been: each place pushes the gas out, and lets it rush back when it has gone
-				for (const spot of trail) spot.age += step / 1.7;
-				while (trail.length && trail[0].age >= 1) trail.shift();
 				const moved = Math.hypot(moveX, moveY);
-				const head = trail[trail.length - 1];
-				if (moved > 0.5 && moved < 400 && (!head || Math.hypot(pointer.x - head.x, pointer.y - head.y) > 24)) {
-					if (trail.length === 8) trail.shift();
-					trail.push({ x: pointer.x, y: pointer.y, vx: moveX / moved, vy: moveY / moved, age: 0 });
+				const live = tier === "full";
+				if (flowing && live) {
+					// the fluid: the pointer pushes it along and aside, and holds the gas clear for as long as it stays
+					const dt = Math.max(0.004, step);
+					flowing.step(dt, {
+						on: pointer.on,
+						x: pointer.x / width,
+						y: 1 - pointer.y / height,
+						vx: Math.max(-3, Math.min(3, moveX / width / dt)),
+						vy: Math.max(-3, Math.min(3, -moveY / height / dt)),
+						reach: 58 / height,
+						aspect: width / height,
+						burst,
+						rounds: power === 2 ? 12 : 6,
+					});
+					burst = false;
+					trail.length = 0;
+				} else if (live) {
+					// without the fluid: each place the pointer has been pushes the gas out and lets it rush back, and the
+					// place it rests at stays clear
+					for (const spot of trail) spot.age += step / 1.7;
+					while (trail.length && trail[0].age >= 1) trail.shift();
+					const head = trail[trail.length - 1];
+					if (moved > 0.5 && moved < 400 && (!head || Math.hypot(pointer.x - head.x, pointer.y - head.y) > 24)) {
+						if (trail.length === 8) trail.shift();
+						trail.push({ x: pointer.x, y: pointer.y, vx: moveX / moved, vy: moveY / moved, age: 0 });
+					} else if (head && pointer.on) head.age = 0;
 				}
 				spots.fill(0);
 				pushes.fill(0);
@@ -996,6 +1259,7 @@ void main(){
 					if (spot) pushes.set([spot.vx, spot.vy], i * 2);
 				}
 				const { gl, at } = gas;
+				gas.ready();
 				gl.uniform2f(at.uSize, gas.canvas.width, gas.canvas.height);
 				gl.uniform1f(at.uTime, t % 3000);
 				// one screen dot, in the shader's unit (the height of the picture)
@@ -1003,8 +1267,11 @@ void main(){
 				gl.uniform3fv(at.uNebula, lobes);
 				gl.uniform4fv(at.uTrail, spots);
 				gl.uniform2fv(at.uPush, pushes);
+				gl.activeTexture(gl.TEXTURE0);
+				gl.bindTexture(gl.TEXTURE_2D, flowing ? flowing.texture() : null);
+				gl.uniform1i(at.uFlow, 0);
+				gl.uniform1f(at.uFluid, flowing ? 1 : 0);
 				gas.paint();
-				context.drawImage(gas.canvas, 0, 0, width, height);
 			} else {
 				// the plain way: two sheets of gas turn, swell and drift against each other, one brightening as the other dims
 				for (const nebula of nebulae) {
@@ -1055,18 +1322,86 @@ void main(){
 				nextFigure = t + 3.5 + random() * 4;
 			}
 
+			const answering = tier === "full";
+			let closest = 38;
+			let touched = null;
+			let touchedIn = null;
+			ripples = ripples.filter((ripple) => t - ripple.born < 1.4);
 			for (const nebula of nebulae) {
 				const now = stage(nebula, t);
 				for (const star of nebula.stars) {
-					star.sx = star.x;
-					star.sy = star.y;
+					// a star gives way to the pointer and is carried a little along with it, then swings back to its place
+					let near = 0;
+					let lit = 0;
+					if (answering) {
+						const dx = star.x + (star.ox || 0) - pointer.x;
+						const dy = star.y + (star.oy || 0) - pointer.y;
+						const away = Math.hypot(dx, dy) || 1;
+						if (pointer.on && away < 150) {
+							near = (1 - away / 150) ** 2;
+							star.vx = (star.vx || 0) + ((dx / away) * 900 * near + (moveX / Math.max(step, 0.008)) * 0.5 * near) * step;
+							star.vy = (star.vy || 0) + ((dy / away) * 900 * near + (moveY / Math.max(step, 0.008)) * 0.5 * near) * step;
+							if (away < closest) {
+								closest = away;
+								touched = star;
+								touchedIn = nebula;
+							}
+						}
+						for (const ripple of ripples) {
+							const from = Math.hypot(star.x - ripple.x, star.y - ripple.y);
+							const front = (t - ripple.born) * 520;
+							const hit = Math.exp(-(((from - front) / 34) ** 2)) * Math.max(0, 1 - (t - ripple.born) / 1.4);
+							lit = Math.max(lit, hit);
+							if (hit > 0.02 && from > 1) {
+								star.vx = (star.vx || 0) + ((star.x - ripple.x) / from) * 260 * hit * step;
+								star.vy = (star.vy || 0) + ((star.y - ripple.y) / from) * 260 * hit * step;
+							}
+						}
+						star.vx = ((star.vx || 0) - (star.ox || 0) * 34 * step) * (1 - Math.min(1, 5 * step));
+						star.vy = ((star.vy || 0) - (star.oy || 0) * 34 * step) * (1 - Math.min(1, 5 * step));
+						star.ox = (star.ox || 0) + star.vx * step;
+						star.oy = (star.oy || 0) + star.vy * step;
+					}
+					star.sx = star.x + (star.ox || 0);
+					star.sy = star.y + (star.oy || 0);
 					const beat = 0.5 + 0.5 * Math.sin(t * star.pace + star.phase);
-					const reach = star.size * (3.2 + 1.6 * beat) * (now ? 1 + 0.25 * now.shown : 1);
-					context.globalAlpha = 0.45 + 0.5 * beat;
+					const glow = Math.min(1, near * 1.4 + lit);
+					const reach = star.size * (3.2 + 1.6 * beat) * (now ? 1 + 0.25 * now.shown : 1) * (1 + 1.5 * glow);
+					context.globalAlpha = Math.min(1, 0.45 + 0.5 * beat + 0.6 * glow);
 					context.drawImage(sprites[star.colour], star.sx - reach, star.sy - reach, reach * 2, reach * 2);
 				}
 				context.globalAlpha = 1;
 				if (now) constellation(nebula, now);
+			}
+			// the star under the pointer is ringed and joined to those nearest it, as a paper is in the app
+			if (touched) {
+				const kin = touchedIn.stars
+					.filter((star) => star !== touched)
+					.map((star) => ({ star, far: (star.sx - touched.sx) ** 2 + (star.sy - touched.sy) ** 2 }))
+					.sort((a, b) => a.far - b.far)
+					.slice(0, 4);
+				context.strokeStyle = "rgba(255, 255, 255, 0.5)";
+				context.lineWidth = 0.8;
+				context.beginPath();
+				for (const { star } of kin) {
+					context.moveTo(touched.sx, touched.sy);
+					context.lineTo(star.sx, star.sy);
+				}
+				context.stroke();
+				context.strokeStyle = "rgba(255, 215, 106, 0.9)";
+				context.lineWidth = 1.2;
+				context.beginPath();
+				context.arc(touched.sx, touched.sy, 7, 0, 6.29);
+				context.stroke();
+			}
+			// a click's ring, spreading and thinning
+			for (const ripple of ripples) {
+				const age = (t - ripple.born) / 1.4;
+				context.strokeStyle = `rgba(255, 255, 255, ${0.22 * (1 - age) ** 2})`;
+				context.lineWidth = 1;
+				context.beginPath();
+				context.arc(ripple.x, ripple.y, (t - ripple.born) * 520, 0, 6.29);
+				context.stroke();
 			}
 
 			context.globalCompositeOperation = "source-over";
@@ -1095,6 +1430,13 @@ void main(){
 			pointer.y = event.clientY - box.top;
 			pointer.on = true;
 		});
+		hero.addEventListener("pointerdown", (event) => {
+			if (tier !== "full" || event.target.closest("a, button, .window")) return;
+			const box = canvas.getBoundingClientRect();
+			ripples.push({ x: event.clientX - box.left, y: event.clientY - box.top, born: clock });
+			if (ripples.length > 4) ripples.shift();
+			burst = true;
+		});
 		hero.addEventListener("pointerleave", () => {
 			pointer.on = false;
 		});
@@ -1119,7 +1461,7 @@ void main(){
 	/* ───────── A star and its two small moons, at the end of the page ───────── */
 	const system = $("#system");
 	if (system && system.getContext) {
-		const context = system.getContext("2d");
+		let context = system.getContext("2d");
 		// distance from the star (in the star's radii), size (the same), a turn in seconds, where it starts, and how
 		// its orbit lies: how flat it looks from here, and how far it leans
 		const MOONS = [
@@ -1132,6 +1474,9 @@ void main(){
 		let radius = 20;
 		let surface = null;
 		let fire = null;
+		// the moons on the near side of their orbits are drawn on a layer in front of the painted star
+		let front = null;
+		let nearer = null;
 
 		let seed = 11;
 		const random = () => {
@@ -1211,19 +1556,45 @@ void main(){
 				}
 			}
 			for (const body of MOONS) body.ground = rock(body === MOONS[0] ? 128 : 112);
+
+			// the painted star and the front layer, laid over the first canvas
+			if (!fire) {
+				fire = shaded(192, 192, STAR, ["uSize", "uTime"]);
+				if (fire) {
+					front = document.createElement("canvas");
+					nearer = front.getContext("2d");
+					for (const layer of [fire.canvas, front]) {
+						layer.setAttribute("aria-hidden", "true");
+						system.parentElement.append(layer);
+					}
+					fire.canvas.className = "system-star";
+				}
+			}
+			if (fire) {
+				const reach = radius / 0.42;
+				const dots = Math.max(96, Math.min(384, Math.round(reach * 2 * ratio)));
+				fire.size(dots, dots);
+				Object.assign(fire.canvas.style, {
+					left: `${width / 2 - reach}px`,
+					top: `${height / 2 - reach}px`,
+					width: `${reach * 2}px`,
+					height: `${reach * 2}px`,
+				});
+				front.width = system.width;
+				front.height = system.height;
+			}
 		}
 
 		function star(t) {
 			const x = width / 2;
 			const y = height / 2;
-			fire = fire || shaded(192, 192, STAR, ["uSize", "uTime"]);
 			if (fire && !fire.lost) {
-				// painted by the graphics card: the star fills 0.42 of the picture's half-width, the rest is its light
-				fire.gl.uniform2f(fire.at.uSize, 192, 192);
+				// painted by the graphics card, on its own layer: the star fills 0.42 of the picture's half-width, the
+				// rest is its light
+				fire.ready();
+				fire.gl.uniform2f(fire.at.uSize, fire.canvas.width, fire.canvas.height);
 				fire.gl.uniform1f(fire.at.uTime, t % 3000);
 				fire.paint();
-				const reach = radius / 0.42;
-				context.drawImage(fire.canvas, x - reach, y - reach, reach * 2, reach * 2);
 				return;
 			}
 			// the light around it: close in, and gone within a radius or so
@@ -1358,7 +1729,15 @@ void main(){
 			// a moon on the far side of its orbit goes behind the star
 			for (const body of MOONS) if (!where(body, t).near) moon(body, t);
 			star(t);
+			// ...and one on the near side in front of it: on the front layer, where the star is a layer of its own
+			const behind = context;
+			if (nearer && fire && !fire.lost) {
+				nearer.setTransform(ratio, 0, 0, ratio, 0, 0);
+				nearer.clearRect(0, 0, width, height);
+				context = nearer;
+			}
 			for (const body of MOONS) if (where(body, t).near) moon(body, t);
+			context = behind;
 		}
 
 		animate(system, draw);
