@@ -669,28 +669,41 @@ void main(){
  gl_FragColor=vec4(tint*a,a);
 }`;
 
-	// The star: a ball of gas whose surface boils (cells of hotter and cooler gas that drift and change), darker
+	// The star: a ball of gas that gives off light. Its surface boils (cells of hotter and cooler gas that drift,
+	// change and flicker), white where it is hottest, and now and then all of it burns brighter for a while; darker
 	// and redder toward its edge, with a soft light close around it.
 	const STAR = `
 uniform vec2 uSize;uniform float uTime;
 void main(){
  vec2 s=(gl_FragCoord.xy/uSize-.5)*2./.42;
  float r=length(s);
- float glow=.3*exp(-(max(r,1.)-1.)*3.2)*smoothstep(2.38,1.7,r);
- vec3 lit=vec3(1.,.72,.42)*glow;
- if(r>1.01){gl_FragColor=vec4(lit,glow);return;}
+ float t=uTime;
+ // now and then the whole star burns brighter for a while, never twice the same
+ float swell=smoothstep(.42,.86,.62*noise(vec2(t*.21,1.3))+.38*noise(vec2(t*.83,7.1)));
+ float breath=.5+.5*sin(t*1.7)*sin(t*.61);
+ float power=1.+.55*swell+.08*breath;
+ // its light: a tight bright rim of it, and a wider glow that reaches further when the star swells
+ float out=max(r,1.)-1.;
+ float glow=(.5*exp(-out*13.)+(.3+.26*swell)*exp(-out*(3.3-1.*swell)))*smoothstep(2.38,1.6,r);
+ vec3 lit=mix(vec3(1.,.66,.34),vec3(1.,.9,.68),exp(-out*9.))*glow*power;
+ if(r>1.01){gl_FragColor=vec4(lit,min(1.,glow*power));return;}
  float z=sqrt(max(0.,1.-r*r));
  vec2 w=s*(1.+.45*(1.-z));
- float t=uTime;
  float a=billow(w*3.2+vec2(t*.09,t*.04));
  float b=billow(w*6.5-vec2(t*.06,-t*.08)+a*1.5);
  float cells=1.-abs(2.*billow(w*9.+b*2.+vec2(0.,t*.05))-1.);
- float heat=.5*a+.5*b+.12*(cells-.5);
- vec3 c=mix(vec3(.86,.42,.1),vec3(1.,.7,.28),smoothstep(.3,.62,heat));
- c=mix(c,vec3(1.,.86,.52),smoothstep(.58,.9,heat));
- c*=mix(.48,1.,pow(z,.55));
+ // each cell flickers a little in its own time
+ float flicker=.5+.5*sin(t*2.6+a*31.+b*17.);
+ float heat=.5*a+.5*b+.12*(cells-.5)+.05*flicker+.1*swell;
+ vec3 c=mix(vec3(.95,.46,.1),vec3(1.,.74,.3),smoothstep(.28,.6,heat));
+ c=mix(c,vec3(1.,.93,.66),smoothstep(.56,.84,heat));
+ // the hottest of it is white, and whiter when the star swells
+ c+=vec3(1.,.9,.7)*pow(max(heat,0.),3.)*(.5+.9*swell);
+ c*=mix(.7,1.,pow(z,.6))*power;
+ // light spills over its own edge
+ c+=vec3(1.,.7,.36)*.3*pow(1.-z,2.5)*power;
  float edge=smoothstep(1.01,.97,r);
- gl_FragColor=vec4(mix(lit,c,edge),mix(glow,1.,edge));
+ gl_FragColor=vec4(mix(lit,min(c,vec3(1.)),edge),mix(min(1.,glow*power),1.,edge));
 }`;
 
 	/* ───────── The sky: nebulae with stars inside, where a constellation draws itself now and then or under the pointer ───────── */
