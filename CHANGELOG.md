@@ -5,6 +5,25 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.2] - 2026-11-28
+
+### Added
+
+- On a wide screen with a mouse, every section is the size of the window and scrolling snaps from one to the next.
+  On a phone or a tablet the page scrolls freely.
+- A nebula is stirred when the pointer comes into it and again when it leaves: its gas and its stars swing round
+  and settle.
+- The star at the end of the page is alive: its surface boils and never looks the same twice.
+
+### Changed
+
+- The site says what Constellate is for: seeing what a field of research is working on, spotting what is trending,
+  and getting the insight out of a conference quickly. How it is built is left to the section on what a run does.
+- The guide shows one step at a time.
+- A constellation forms in about half a second.
+- The star is half the size it was, and its two moons are knobbly lumps of rough, cratered rock that turn as they go round.
+- The questions are headed "FAQ".
+
 ## [0.1.1] - 2026-11-28
 
 ### Added
@@ -45,6 +64,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.1...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.2...HEAD
+[0.1.2]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.2
 [0.1.1]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.0

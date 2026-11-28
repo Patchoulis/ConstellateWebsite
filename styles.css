@@ -1563,3 +1563,180 @@ html {
 		radial-gradient(520px 300px at 6% 68%, rgba(255, 221, 165, 0.04), transparent 70%),
 		radial-gradient(380px 380px at 62% 96%, rgba(196, 232, 226, 0.035), transparent 70%);
 }
+
+/* ── The guide, one step at a time ── */
+.step-tabs {
+	display: flex;
+	gap: 6px;
+	margin-bottom: 26px;
+	overflow-x: auto;
+	scrollbar-width: none;
+	scroll-snap-type: x proximity;
+}
+.step-tabs::-webkit-scrollbar {
+	display: none;
+}
+.step-tab {
+	all: unset;
+	box-sizing: border-box;
+	flex: none;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	font: 500 13px var(--mono);
+	color: var(--soft);
+	padding: 9px 14px 9px 9px;
+	border: 1px solid var(--line);
+	border-radius: 2px;
+	scroll-snap-align: start;
+}
+.step-tab b {
+	display: grid;
+	place-items: center;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	border: 1px solid var(--line-2);
+	font-weight: 600;
+	font-size: 12px;
+	color: var(--muted);
+}
+.step-tab:hover {
+	color: var(--ink);
+	background: rgba(255, 255, 255, 0.04);
+}
+.step-tab[aria-selected="true"] {
+	color: var(--ink);
+	border-color: var(--line-2);
+	background: var(--panel-2);
+}
+.step-tab[aria-selected="true"] b {
+	color: var(--star);
+	border-color: rgba(255, 215, 106, 0.5);
+	box-shadow: 0 0 16px -2px rgba(255, 215, 106, 0.6);
+}
+.step-tab:focus-visible {
+	outline: 2px solid var(--star);
+	outline-offset: 2px;
+}
+.steps.js::before {
+	display: none;
+}
+.steps.js .step {
+	grid-template-columns: minmax(0, 1fr);
+	padding-bottom: 0;
+	animation: rise 0.35s ease both;
+}
+.steps.js .step[hidden] {
+	display: none;
+}
+.steps.js .step-n {
+	display: none;
+}
+.steps.js .step-body {
+	max-width: 860px;
+	padding-top: 0;
+}
+.steps.js .step-shots {
+	display: flex;
+	flex-wrap: wrap;
+}
+.steps.js .step-shots img {
+	width: auto;
+	max-width: 100%;
+	max-height: 42vh;
+}
+
+/* ── Sections the size of the screen, that snap into place (a wide window with a mouse; elsewhere the page just scrolls) ── */
+html {
+	scroll-snap-type: none;
+}
+.hero,
+.section,
+.closing {
+	scroll-snap-align: none;
+}
+@media (min-width: 1021px) and (min-height: 640px) and (hover: hover) {
+	:root {
+		--bar: 57px;
+		--screen: calc(100vh - var(--bar));
+	}
+	html {
+		scroll-snap-type: y mandatory;
+		scroll-padding-top: var(--bar);
+	}
+	.hero {
+		padding-top: 0;
+		padding-bottom: 5vh;
+	}
+	.hero-inner {
+		min-height: var(--screen);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		scroll-snap-align: start;
+		scroll-snap-stop: always;
+	}
+	/* the picture of the app is a screen of its own */
+	.window.hero-shot {
+		width: min(1240px, calc((var(--screen) - 90px) * 1.58));
+		margin-top: 0;
+		scroll-snap-align: center;
+	}
+	.section,
+	.closing {
+		min-height: var(--screen);
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		padding: 36px 20px;
+		scroll-margin-top: 0;
+		scroll-snap-align: start;
+	}
+	.closing {
+		align-items: center;
+		gap: 8px;
+	}
+	.footer {
+		scroll-snap-align: end;
+	}
+	.section-head {
+		margin-bottom: 26px;
+	}
+	.section h2 {
+		font-size: clamp(26px, 3.4vw, 44px);
+	}
+	.section-lede {
+		margin-top: 12px;
+	}
+	.kicker {
+		margin-bottom: 12px;
+	}
+	/* a feature's picture is as large as leaves room for its words on the same screen */
+	.explorer .panel {
+		gap: 18px;
+	}
+	.explorer .panel > .window {
+		max-width: max(420px, calc((var(--screen) - 470px) * 1.63));
+	}
+	.explorer .window.inset {
+		display: none;
+	}
+	.tablist {
+		top: calc(var(--bar) + 20px);
+	}
+	.tab {
+		padding: 6px 12px;
+	}
+	.tab-group {
+		padding: 10px 12px 4px;
+	}
+	.orbit-detail {
+		min-height: 300px;
+	}
+	.step-tabs {
+		flex-wrap: wrap;
+	}
+}

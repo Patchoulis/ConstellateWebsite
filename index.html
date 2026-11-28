@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Constellate: map a field of research like a night sky</title>
-<meta name="description" content="Constellate takes a conference's accepted papers or a range of arXiv, groups them into communities, and lets you explore them as a field of glowing clusters. Open source, and everything is computed on your own computer.">
+<meta name="description" content="Constellate gathers a conference's accepted papers and maps them by topic, so you can see what a field is working on and spot what is trending. Open source, and it runs on your own computer.">
 <meta name="theme-color" content="#000000">
 <meta property="og:title" content="Constellate">
 <meta property="og:description" content="Map a field of research like a night sky. Open source, runs on your own computer.">
@@ -44,7 +44,7 @@
   <div class="hero-inner">
     <p class="eyebrow"><span class="dot"></span>Open source · MIT · Runs on your own computer</p>
     <h1>Map a field of research<br>like a <em>night sky</em>.</h1>
-    <p class="lede">Constellate takes a conference's accepted papers, or everything submitted to arXiv in a date range, groups them into communities by what they are about, and draws the result as glowing clusters you can zoom into and read from.</p>
+    <p class="lede">Constellate gathers a conference's accepted papers and maps them by topic, so you can see what a field is working on, spot what is trending, and get to the papers that matter without reading thousands of abstracts.</p>
 
     <div class="hero-actions">
       <a class="btn solid big" id="hero-download" href="#download">
@@ -66,24 +66,24 @@
 <section class="section" id="idea">
   <header class="section-head">
     <p class="kicker">01 / The idea</p>
-    <h2>A whole field of research.<br>One picture you can walk through.</h2>
-    <p class="section-lede">A big conference accepts more papers than anyone can skim. Constellate reads every title and abstract, places similar papers next to each other, and shows you the shape of the whole field before you read a single PDF.</p>
+    <h2>See where a field is heading.<br>Without reading every paper.</h2>
+    <p class="section-lede">A big conference accepts thousands of papers. Constellate collects them and groups them by what they are about, so the busy topics, the rising ones and the quiet corners are visible at a glance.</p>
   </header>
   <div class="trio">
     <article class="card reveal">
       <span class="num">A</span>
       <h3>Gather</h3>
-      <p>Pick conferences and a year, or a date range of arXiv. Papers come straight from the conference's own site or the arXiv API.</p>
+      <p>Pick the conferences and the year you care about. Constellate collects every accepted paper for you.</p>
     </article>
     <article class="card reveal">
       <span class="num">B</span>
-      <h3>Constellate</h3>
-      <p>Each paper is embedded on your graphics card, then the set is split into communities and sub-communities with spectral clustering.</p>
+      <h3>Spot the trends</h3>
+      <p>Papers on the same topic gather into named clusters. The large ones are what the field is busy with, and the highlighted papers show what the conference itself singled out.</p>
     </article>
     <article class="card reveal">
       <span class="num">C</span>
-      <h3>Explore</h3>
-      <p>Zoom from the whole field into a niche, open any paper in the built-in reader, and ask questions that are answered with the papers' own words.</p>
+      <h3>Get the insight</h3>
+      <p>Open a cluster for its common methods, findings and open questions, each point backed by the papers it comes from. Then read the ones that matter.</p>
     </article>
   </div>
 </section>
@@ -377,7 +377,7 @@
 
   <div class="orbit" id="orbit">
     <ol class="orbit-list">
-      <li data-title="Gather" data-text="Conference papers come from the conference's own site: NeurIPS, ICML, ICLR, CVPR, ICCV, ECCV, WACV, AISTATS and MLSys publish every accepted paper with its abstract. A date range comes from the arXiv API, one query per day, optionally restricted to categories. A conference without an official list falls back to arXiv papers whose comment names it, which is a partial sample.">Gather</li>
+      <li data-title="Gather" data-text="Conference papers come from the conference's own site: NeurIPS, ICML, ICLR, CVPR, ICCV, ECCV, WACV, AISTATS and MLSys publish every accepted paper with its abstract. A date range of arXiv can be gathered too, optionally restricted to categories. A conference without an official list falls back to arXiv papers whose comment names it, which is a partial sample.">Gather</li>
       <li data-title="The embedding model" data-text="Its files are downloaded once and checked, on the first run only. A copy already in the Hugging Face cache on your computer is used from there instead.">Model files</li>
       <li data-title="Embed" data-text="Title and abstract are embedded with Qwen3-Embedding-0.6B into 1,024 dimensions, on the graphics card when there is one: DirectML on Windows, Vulkan on Linux.">Embed</li>
       <li data-title="Detect model-written abstracts" data-text="Each abstract is scored for wording of the kind language models produce, and papers above a threshold are tagged AI detected. This only happens once a detector has been trained on your computer.">Detect</li>
@@ -490,7 +490,7 @@ npm run app</code></pre></div>
 <section class="section" id="faq">
   <header class="section-head">
     <p class="kicker">07 / Questions</p>
-    <h2>Good to know.</h2>
+    <h2>FAQ</h2>
   </header>
   <div class="faq">
     <details>
