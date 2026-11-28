@@ -49,7 +49,7 @@ test("anything loaded from another site is found; a link to one is not", () => {
 
 test("a picture without alt text or without its size is found", () => {
 	const page = real();
-	page.html = page.html.replace("</main>", '<img src="assets/icon.svg"></main>');
+	page.html = page.html.replace("</main>", '<img src="assets/mark.svg"></main>');
 	const found = problems(page);
 	assert.equal(
 		found.some((problem) => problem.includes("no alt text")),

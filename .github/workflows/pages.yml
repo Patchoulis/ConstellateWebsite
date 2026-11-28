@@ -85,7 +85,10 @@ jobs:
         if: steps.which.outputs.tag
         with:
           node-version: 22
-      # the build needs no package: nothing is installed, and no dependency's script runs
+      # the build's one package (the minifier) is installed from the lockfile, and no dependency's script runs
+      - name: Install what the build needs
+        if: steps.which.outputs.tag
+        run: npm ci --ignore-scripts
       - name: Build, with the newest release of Constellate
         if: steps.which.outputs.tag
         env:

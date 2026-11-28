@@ -1,6 +1,6 @@
 {
 	"name": "constellate-website",
-	"version": "0.1.2",
+	"version": "0.1.3",
 	"private": true,
 	"description": "The site that describes Constellate",
 	"license": "MIT",
@@ -15,6 +15,7 @@
 		"pr": "node scripts/pr.mjs"
 	},
 	"devDependencies": {
+		"esbuild": "0.28.2",
 		"prettier": "3.10.1"
 	}
 }

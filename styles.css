@@ -1663,7 +1663,7 @@ html {
 		--screen: calc(100vh - var(--bar));
 	}
 	html {
-		scroll-snap-type: y mandatory;
+		scroll-snap-type: y proximity;
 		scroll-padding-top: var(--bar);
 	}
 	.hero {
@@ -1677,7 +1677,6 @@ html {
 		align-items: center;
 		justify-content: center;
 		scroll-snap-align: start;
-		scroll-snap-stop: always;
 	}
 	/* the picture of the app is a screen of its own */
 	.window.hero-shot {
@@ -1739,4 +1738,89 @@ html {
 	.step-tabs {
 		flex-wrap: wrap;
 	}
+}
+
+/* ── Quick to answer: nothing costly is redrawn under the moving sky, and a hover is immediate ── */
+.nav {
+	background: rgba(0, 0, 0, 0.9);
+	backdrop-filter: none;
+}
+.lightbox::backdrop {
+	backdrop-filter: none;
+}
+.trio .card,
+.grid-2 .card,
+.downloads .dl {
+	transition:
+		background 0.12s ease,
+		opacity 0.6s ease,
+		transform 0.6s ease;
+}
+.btn {
+	transition:
+		transform 0.1s,
+		background 0.1s,
+		border-color 0.1s,
+		box-shadow 0.1s;
+}
+.stars i {
+	contain: strict;
+}
+
+/* ── The page's own scrollbar: thin, dark, and brighter under the pointer ── */
+html {
+	scrollbar-width: thin;
+	scrollbar-color: #3d3d3d #000;
+}
+::-webkit-scrollbar {
+	width: 10px;
+	height: 10px;
+}
+::-webkit-scrollbar-track {
+	background: #000;
+}
+::-webkit-scrollbar-thumb {
+	background: #2e2e2e;
+	border: 3px solid #000;
+	border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+	background: #6a6a6a;
+}
+::-webkit-scrollbar-button {
+	display: none;
+}
+::-webkit-scrollbar-corner {
+	background: #000;
+}
+
+/* ── Closing an enlarged screenshot: a small square button in its corner, like the rest of the page ── */
+.lightbox-close {
+	top: 10px;
+	right: 10px;
+	width: 34px;
+	height: 34px;
+	border-radius: 2px;
+	border: 1px solid var(--line-2);
+	background: rgba(0, 0, 0, 0.78);
+	color: var(--ink);
+	transition:
+		background 0.1s,
+		border-color 0.1s;
+}
+.lightbox-close svg {
+	width: 16px;
+	height: 16px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+}
+.lightbox-close:hover {
+	background: #1c1c1c;
+	border-color: var(--soft);
+}
+.lightbox-close:focus-visible {
+	outline: 2px solid var(--star);
+	outline-offset: 2px;
 }
