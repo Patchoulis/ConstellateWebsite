@@ -30,12 +30,23 @@ export function leanPage(html) {
 		.map((part, index) =>
 			index % 2
 				? part
-				: part
-						.replace(/<!--[\s\S]*?-->/g, "")
+				: withoutComments(part)
 						.replace(/\n[ \t]+/g, "\n")
 						.replace(/\n{2,}/g, "\n"),
 		)
 		.join("");
+}
+
+/** `text` with every HTML comment taken out: again and again until none is left, since taking one out can leave another. */
+function withoutComments(text) {
+	let before;
+	do {
+		before = text;
+		text = text.replace(/<!--[\s\S]*?-->/g, "");
+	} while (text !== before);
+	// a comment that is opened and never closed would hide the rest of the page: the page is refused instead
+	if (text.includes("<!--")) throw new Error("index.html has a comment that is never closed");
+	return text;
 }
 
 /** The script and the stylesheet made as small as they go (esbuild): the same behaviour, a fraction of the bytes. */
