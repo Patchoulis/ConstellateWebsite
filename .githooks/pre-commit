@@ -1,0 +1,23 @@
+#!/bin/sh
+# Refuse a commit that adds something shaped like a secret, or a file that must never be committed.
+# Enabled by: git config core.hooksPath .githooks   (npm run setup does it)
+# The shapes of secrets are in secrets.txt beside this file, one extended regular expression per line; the
+# commit-msg hook and CI's secrets job read the same file.
+secrets="$(dirname "$0")/secrets.txt"
+if [ ! -s "$secrets" ]; then
+	echo "pre-commit: $secrets is missing: nothing could be checked for secrets, so nothing is committed." >&2
+	exit 1
+fi
+forbidden=$(git diff --cached --name-only --diff-filter=ACMR | grep -E '(^|/)(\.env(\..*)?|.*\.env|.*\.pem|.*\.key|.*\.p12|.*\.pfx|id_(rsa|dsa|ecdsa|ed25519)|settings\.local\.json)$|^dist/' | grep -vE '(^|/)\.env\.example$')
+if [ -n "$forbidden" ]; then
+	echo "pre-commit: these files must not be committed:" >&2
+	echo "$forbidden" >&2
+	exit 1
+fi
+found=$(git diff --cached -U0 --diff-filter=ACMR | grep -E '^\+' | grep -En -f "$secrets" | cut -c1-60)
+if [ -n "$found" ]; then
+	echo "pre-commit: something shaped like a secret is staged (shown cut short):" >&2
+	echo "$found" >&2
+	echo "Remove it, and revoke the key if it was real." >&2
+	exit 1
+fi

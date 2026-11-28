@@ -22,12 +22,15 @@
 
 	/* ───────── Downloads: the release pinned here, replaced by the latest one when GitHub answers ───────── */
 	const REPO = "Patchoulis/Constellate";
-	const base = `https://github.com/${REPO}/releases/download/v0.2.2/`;
+	// the release pinned in release.json; scripts/build.mjs writes the newest one here when the site is built
 	const release = {
 		version: "0.2.2",
-		win: { url: base + "Constellate-Setup-0.2.2.exe", size: 147431879 },
-		appimage: { url: base + "Constellate-0.2.2-x86_64.AppImage", size: 156090749 },
-		deb: { url: base + "Constellate-0.2.2-amd64.deb", size: 123153252 },
+		win: { url: "https://github.com/Patchoulis/Constellate/releases/download/v0.2.2/Constellate-Setup-0.2.2.exe", size: 147431879 },
+		appimage: {
+			url: "https://github.com/Patchoulis/Constellate/releases/download/v0.2.2/Constellate-0.2.2-x86_64.AppImage",
+			size: 156090749,
+		},
+		deb: { url: "https://github.com/Patchoulis/Constellate/releases/download/v0.2.2/Constellate-0.2.2-amd64.deb", size: 123153252 },
 	};
 	const megabytes = (bytes) => `${Math.round(bytes / 1e6)} MB`;
 	const os = detectOS();
@@ -85,7 +88,9 @@
 
 	async function latestRelease() {
 		try {
-			const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, { headers: { Accept: "application/vnd.github+json" } });
+			const response = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+				headers: { Accept: "application/vnd.github+json" },
+			});
 			if (!response.ok) return;
 			const latest = await response.json();
 			const find = (pattern) => (latest.assets || []).find((asset) => pattern.test(asset.name));
@@ -166,7 +171,8 @@
 				tabs[index].scrollIntoView({ block: "nearest", inline: "nearest" });
 				// keep the picture in view when the list is taller than the window allows
 				const top = explorer.getBoundingClientRect().top;
-				if (top < 0 && matchMedia("(min-width: 861px)").matches) scrollTo({ top: scrollY + top - 84, behavior: reduced ? "auto" : "smooth" });
+				if (top < 0 && matchMedia("(min-width: 861px)").matches)
+					scrollTo({ top: scrollY + top - 84, behavior: reduced ? "auto" : "smooth" });
 			}
 		}
 		list.addEventListener("keydown", (event) => {
@@ -332,7 +338,13 @@
 				}
 			}
 			for (let i = 0; i < Math.round((width * height) / 5200); i++) {
-				dust.push({ x: random() * width, y: random() * height, size: random() * 1.1 + 0.2, phase: random() * 6.28, speed: 0.4 + random() * 1.2 });
+				dust.push({
+					x: random() * width,
+					y: random() * height,
+					size: random() * 1.1 + 0.2,
+					phase: random() * 6.28,
+					speed: 0.4 + random() * 1.2,
+				});
 			}
 
 			// the glow is painted once: each cluster's halo in its colour

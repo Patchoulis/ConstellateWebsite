@@ -1,0 +1,29 @@
+name: Something is wrong on the site
+description: A broken link or download, a mistake in what the site says, or a page that does not display properly
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: This is for the website. A problem with the app itself belongs in [Constellate's issues](https://github.com/Patchoulis/Constellate/issues).
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong?
+      description: And what you expected instead. For a mistake in the text, quote it.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where on the page?
+      description: The section, or the feature's tab.
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and system
+      description: For a display or download problem, e.g. Firefox on Ubuntu 24.04.
+  - type: textarea
+    id: screenshot
+    attributes:
+      label: Screenshot
+      description: If it helps. Check that nothing personal is in it.

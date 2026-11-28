@@ -1,0 +1,5 @@
+# One line ending everywhere, whatever the machine: the formatter checks for it.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
+*.ico binary

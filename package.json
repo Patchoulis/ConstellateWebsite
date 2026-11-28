@@ -1,0 +1,20 @@
+{
+	"name": "constellate-website",
+	"version": "0.1.0",
+	"private": true,
+	"description": "The site that describes Constellate",
+	"license": "MIT",
+	"type": "module",
+	"engines": {
+		"node": ">=22"
+	},
+	"scripts": {
+		"setup": "node scripts/setup.mjs",
+		"build": "node scripts/build.mjs",
+		"test": "node scripts/pr.mjs --only=tests",
+		"pr": "node scripts/pr.mjs"
+	},
+	"devDependencies": {
+		"prettier": "3.10.1"
+	}
+}

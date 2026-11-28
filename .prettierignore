@@ -1,0 +1,7 @@
+node_modules
+dist
+package-lock.json
+CHANGELOG.md
+# laid out by hand: Prettier's HTML would pull the page's inline text apart
+*.html
+*.svg

@@ -1,0 +1,40 @@
+name: Advisories
+
+# Known vulnerabilities in the dependencies, from npm's own database: npm audit of the lockfile.
+# The same step as `npm run pr -- --only=advisories`.
+#
+# A workflow of its own, beside CI, so that an advisory published today against some dependency fails this check
+# without hiding a pull request's own results. It is required like CI's jobs (.github/rulesets/main.json), and it
+# runs every week as well, so a new advisory is seen without a pull request. Dependabot (.github/dependabot.yml)
+# opens the pull requests that move dependencies to fixed versions.
+on:
+  pull_request:
+  push:
+    branches: [main, "feat/**", "fix/**", "perf/**", "review/**", "chore/**", "refactor/**", "docs/**", "test/**", "ci/**"]
+  schedule:
+    # Mondays, 05:41 UTC (a schedule runs only from the copy of this file on the default branch)
+    - cron: "41 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: advisories-${{ github.ref }}
+  cancel-in-progress: true
+
+# Actions are pinned to the commit of a release (named in the comment): a tag can be moved, a commit cannot.
+jobs:
+  advisories:
+    name: Advisories
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      # npm audit reads package-lock.json; nothing needs installing (and no dependency's install script runs)
+      - name: Check the lockfile against the advisory database
+        run: node scripts/pr.mjs --only=advisories

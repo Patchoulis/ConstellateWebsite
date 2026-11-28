@@ -1,0 +1,29 @@
+# Dependabot opens pull requests that move dependencies on: at once for a security advisory (when "Dependabot
+# security updates" is on in Settings > Code security), and once a week for everything else, grouped so that a week
+# is one pull request per ecosystem rather than one per package. Each pull request runs CI and Advisories.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      security:
+        applies-to: security-updates
+        patterns: ["*"]
+      npm:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      actions:
+        patterns: ["*"]

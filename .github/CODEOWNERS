@@ -1,0 +1,12 @@
+# Who is asked to review a pull request, by what it touches. The last matching line wins.
+# With the "require review from code owners" rule on main, these paths cannot change without that review.
+
+*                       @Patchoulis
+
+# Where a mistake is a security problem: the checks themselves, what is published and how, and the release the
+# download links point at.
+/.github/               @Patchoulis
+/.githooks/             @Patchoulis
+/scripts/               @Patchoulis
+/release.json           @Patchoulis
+/SECURITY.md            @Patchoulis
