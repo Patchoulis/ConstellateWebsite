@@ -43,10 +43,8 @@ test("anything loaded from another site is found; a link to one is not", () => {
 	);
 	const found = problems(page);
 	assert.equal(found.filter((problem) => problem.includes("from another site")).length, 2);
-	assert.equal(
-		found.some((problem) => problem.includes("github.com")),
-		false,
-	);
+	// and nothing else: the page's many links to other sites are not problems
+	assert.equal(found.length, 2);
 });
 
 test("a picture without alt text or without its size is found", () => {
