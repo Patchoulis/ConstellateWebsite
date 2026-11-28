@@ -192,6 +192,53 @@
 		select(0, false);
 	}
 
+	/* ───────── The guide: its steps one at a time, so the section fits a screen ───────── */
+	const guide = $(".steps");
+	if (guide) {
+		const steps = $$(".step", guide);
+		const row = document.createElement("div");
+		row.className = "step-tabs";
+		row.setAttribute("role", "tablist");
+		row.setAttribute("aria-label", "Steps");
+		const tabs = steps.map((step, index) => {
+			const tab = document.createElement("button");
+			tab.type = "button";
+			tab.className = "step-tab";
+			tab.setAttribute("role", "tab");
+			const number = document.createElement("b");
+			number.textContent = String(index + 1);
+			// the step's heading without its "optional" mark
+			const heading = $("h3", step).cloneNode(true);
+			for (const mark of $$(".opt", heading)) mark.remove();
+			tab.append(number, heading.textContent.trim());
+			tab.addEventListener("click", () => show(index, true));
+			row.append(tab);
+			return tab;
+		});
+		function show(index, chosen) {
+			steps.forEach((step, i) => {
+				step.hidden = i !== index;
+				// a step shown this way has arrived: it does not wait to be scrolled to
+				if (i === index) step.classList.add("in");
+				tabs[i].setAttribute("aria-selected", String(i === index));
+				tabs[i].tabIndex = i === index ? 0 : -1;
+			});
+			if (chosen) tabs[index].scrollIntoView({ block: "nearest", inline: "nearest" });
+		}
+		row.addEventListener("keydown", (event) => {
+			const at = tabs.indexOf(document.activeElement);
+			const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+			if (at < 0 || !step) return;
+			event.preventDefault();
+			const next = (at + step + tabs.length) % tabs.length;
+			show(next, true);
+			tabs[next].focus();
+		});
+		guide.before(row);
+		guide.classList.add("js");
+		show(0, false);
+	}
+
 	/* ───────── Pipeline ───────── */
 	const orbit = $("#orbit");
 	if (orbit) {
@@ -289,7 +336,7 @@
 		// the faint colours a cloud of gas takes: cool white, warm gold, pale sea-green. Nothing purple.
 		const TINTS = ["205, 222, 255", "255, 221, 165", "196, 232, 226", "255, 255, 255"];
 		const STAR_COLOURS = ["#ffffff", "#ffffff", "#e8eefc", "#ffe9b8", "#ffd76a"];
-		const DRAW = 2.4; // seconds a constellation takes to draw itself
+		const DRAW = 0.55; // seconds a constellation takes to draw itself
 		const HOLD = 2.6; // ...stays
 		const FADE = 1.3; // ...and fades
 		let width = 0;
@@ -391,7 +438,19 @@
 						pace: 0.6 + random() * 1.6,
 					});
 				}
-				nebulae.push({ x, y, reach: reach * 1.5, lobes, stars, path: figure(stars), began: -99, breath: random() * 6.28 });
+				nebulae.push({
+					x,
+					y,
+					reach: reach * 1.5,
+					lobes,
+					stars,
+					path: figure(stars),
+					began: -99,
+					breath: random() * 6.28,
+					inside: false,
+					push: 0,
+					swirl: 0,
+				});
 			}
 			for (let i = 0; i < Math.round((width * height) / 3000); i++) {
 				dust.push({
@@ -551,11 +610,11 @@
 			context.lineWidth = 0.9;
 			context.strokeStyle = `rgba(255, 255, 255, ${0.6 * now.shown})`;
 			context.beginPath();
-			context.moveTo(path[0].x, path[0].y);
+			context.moveTo(path[0].sx, path[0].sy);
 			for (let i = 0; i < joins; i++) {
 				const part = Math.min(1, Math.max(0, upTo - i));
 				if (part <= 0) break;
-				context.lineTo(path[i].x + (path[i + 1].x - path[i].x) * part, path[i].y + (path[i + 1].y - path[i].y) * part);
+				context.lineTo(path[i].sx + (path[i + 1].sx - path[i].sx) * part, path[i].sy + (path[i + 1].sy - path[i].sy) * part);
 			}
 			context.stroke();
 			// each star the line has reached shines
@@ -564,7 +623,7 @@
 				const since = Math.min(1, (upTo - i) * 2.5 + 0.25);
 				const reach = (9 + path[i].size * 4) * since;
 				context.globalAlpha = 0.9 * now.shown;
-				context.drawImage(sprites[path[i].colour], path[i].x - reach, path[i].y - reach, reach * 2, reach * 2);
+				context.drawImage(sprites[path[i].colour], path[i].sx - reach, path[i].sy - reach, reach * 2, reach * 2);
 			}
 			context.globalAlpha = 1;
 		}
@@ -582,14 +641,24 @@
 
 			// the gas moves: two sheets of it turn, swell and drift against each other, one brightening as the other dims
 			for (const nebula of nebulae) {
+				// ...and it is stirred when the pointer comes into a nebula, and again when it leaves: a push sets the
+				// gas swinging round, one way coming in and the other going out, and it settles like a thing on a spring
+				const inside = pointer.on && (nebula.x - pointer.x) ** 2 + (nebula.y - pointer.y) ** 2 < nebula.reach ** 2;
+				if (inside !== nebula.inside) {
+					nebula.inside = inside;
+					nebula.push += inside ? 1.7 : -1.7;
+				}
+				nebula.push += (-7 * nebula.swirl - 1.9 * nebula.push) * step;
+				nebula.swirl += nebula.push * step;
+				const stirred = Math.min(1, Math.abs(nebula.swirl) * 2 + Math.abs(nebula.push) * 0.3);
 				for (const [index, sheet] of nebula.sheets.entries()) {
 					const way = index ? -1 : 1;
 					const slow = t * 0.045 + nebula.breath;
-					const size = sheet.span * (1 + 0.07 * Math.sin(slow * 1.3 + index * 2));
+					const size = sheet.span * (1 + 0.07 * Math.sin(slow * 1.3 + index * 2)) * (1 + 0.12 * stirred);
 					context.save();
 					context.translate(nebula.x + way * 14 * Math.sin(slow * 0.9), nebula.y + way * 9 * Math.cos(slow * 0.7));
-					context.rotate(way * 0.16 * Math.sin(slow * 0.6 + index));
-					context.globalAlpha = 0.55 + 0.4 * Math.sin(slow * 1.7 + index * Math.PI);
+					context.rotate(way * 0.16 * Math.sin(slow * 0.6 + index) + nebula.swirl * (index ? 0.7 : 1.2));
+					context.globalAlpha = Math.min(1, 0.55 + 0.4 * Math.sin(slow * 1.7 + index * Math.PI) + 0.4 * stirred);
 					context.drawImage(sheet.picture, -size / 2, -size / 2, size, size);
 					context.restore();
 				}
@@ -630,10 +699,15 @@
 			for (const nebula of nebulae) {
 				const now = stage(nebula, t);
 				for (const star of nebula.stars) {
+					const dx = star.x - nebula.x;
+					const dy = star.y - nebula.y;
+					const turn = nebula.swirl * 1.3 * Math.max(0, 1 - Math.hypot(dx, dy) / (nebula.reach * 1.1));
+					star.sx = nebula.x + dx * Math.cos(turn) - dy * Math.sin(turn);
+					star.sy = nebula.y + dx * Math.sin(turn) + dy * Math.cos(turn);
 					const beat = 0.5 + 0.5 * Math.sin(t * star.pace + star.phase);
 					const reach = star.size * (3.2 + 1.6 * beat) * (now ? 1 + 0.25 * now.shown : 1);
 					context.globalAlpha = 0.45 + 0.5 * beat;
-					context.drawImage(sprites[star.colour], star.x - reach, star.y - reach, reach * 2, reach * 2);
+					context.drawImage(sprites[star.colour], star.sx - reach, star.sy - reach, reach * 2, reach * 2);
 				}
 				context.globalAlpha = 1;
 				if (now) constellation(nebula, now);
@@ -706,20 +780,69 @@
 		// distance from the star (in the star's radii), size (the same), a turn in seconds, where it starts, and how
 		// its orbit lies: how flat it looks from here, and how far it leans
 		const MOONS = [
-			{ orbit: 2.5, size: 0.13, turn: 16, start: 0.9, flat: 0.3, lean: -0.22 },
-			{ orbit: 4.1, size: 0.085, turn: 34, start: 3.6, flat: 0.24, lean: 0.14 },
+			{ orbit: 5, size: 0.3, turn: 16, start: 0.9, flat: 0.3, lean: -0.22, spin: 0.22 },
+			{ orbit: 8.2, size: 0.21, turn: 34, start: 3.6, flat: 0.24, lean: 0.14, spin: -0.15 },
 		];
 		let width = 0;
 		let height = 0;
 		let ratio = 1;
-		let radius = 40;
+		let radius = 20;
 		let surface = null;
+		let loops = [];
+		let sparks = [];
+		let nextLoop = 0;
+		let flash = null;
+		let nextFlash = 3;
 
 		let seed = 11;
 		const random = () => {
 			seed = (seed * 1664525 + 1013904223) >>> 0;
 			return seed / 4294967296;
 		};
+
+		/** The ground of a moon, painted once: grey rock, mottled lighter and darker, pitted with craters that have a bright rim. */
+		function rock(tone) {
+			const SIDE = 96;
+			const made = document.createElement("canvas");
+			made.width = made.height = SIDE;
+			const g = made.getContext("2d");
+			g.fillStyle = `rgb(${tone}, ${tone - 4}, ${tone - 10})`;
+			g.fillRect(0, 0, SIDE, SIDE);
+			// uneven ground: patches of darker plain and lighter highland
+			for (let i = 0; i < 70; i++) {
+				const x = random() * SIDE;
+				const y = random() * SIDE;
+				const reach = 5 + random() * 18;
+				const shade = random() < 0.5 ? 40 + random() * 30 : 170 + random() * 50;
+				const patch = g.createRadialGradient(x, y, 0, x, y, reach);
+				patch.addColorStop(0, `rgba(${shade}, ${shade - 3}, ${shade - 8}, 0.34)`);
+				patch.addColorStop(1, `rgba(${shade}, ${shade - 3}, ${shade - 8}, 0)`);
+				g.fillStyle = patch;
+				g.fillRect(x - reach, y - reach, reach * 2, reach * 2);
+			}
+			// grit
+			for (let i = 0; i < 900; i++) {
+				const shade = random() < 0.5 ? 20 : 235;
+				g.fillStyle = `rgba(${shade}, ${shade}, ${shade}, ${0.08 + random() * 0.14})`;
+				g.fillRect(random() * SIDE, random() * SIDE, 1 + random(), 1 + random());
+			}
+			// craters: a dark floor, and a rim that catches the light on one side
+			for (let i = 0; i < 26; i++) {
+				const x = random() * SIDE;
+				const y = random() * SIDE;
+				const reach = 1.6 + random() * random() * 9;
+				g.fillStyle = "rgba(18, 16, 14, 0.5)";
+				g.beginPath();
+				g.arc(x, y, reach, 0, 6.283);
+				g.fill();
+				g.strokeStyle = "rgba(236, 230, 218, 0.5)";
+				g.lineWidth = Math.max(0.6, reach * 0.22);
+				g.beginPath();
+				g.arc(x, y, reach, 2.4, 5.2);
+				g.stroke();
+			}
+			return made;
+		}
 
 		function measure() {
 			const box = system.getBoundingClientRect();
@@ -728,113 +851,256 @@
 			ratio = Math.min(devicePixelRatio || 1, 2);
 			system.width = Math.round(width * ratio);
 			system.height = Math.round(height * ratio);
-			radius = Math.min(width * 0.095, height * 0.2);
+			radius = Math.min(width * 0.05, height * 0.105);
+			seed = 11;
 
-			// the star's surface, painted once: cells of hotter and cooler gas, wider than the star so it can turn
-			const side = Math.ceil(radius * 6);
+			// the star's surface, painted once and slid across it: cells of hotter and cooler gas
+			const side = 256;
 			surface = document.createElement("canvas");
 			surface.width = surface.height = side;
 			const g = surface.getContext("2d");
-			seed = 11;
-			for (let i = 0; i < 1400; i++) {
+			for (let i = 0; i < 520; i++) {
 				const x = random() * side;
 				const y = random() * side;
-				const reach = radius * (0.035 + random() * 0.085);
+				const reach = 4 + random() * 13;
 				const hot = random() < 0.55;
-				const cell = g.createRadialGradient(x, y, 0, x, y, reach);
-				cell.addColorStop(0, hot ? "rgba(255, 246, 214, 0.5)" : "rgba(150, 70, 10, 0.42)");
-				cell.addColorStop(1, hot ? "rgba(255, 246, 214, 0)" : "rgba(150, 70, 10, 0)");
-				g.fillStyle = cell;
-				g.beginPath();
-				g.arc(x, y, reach, 0, 6.283);
-				g.fill();
+				for (const [dx, dy] of [
+					[0, 0],
+					[side, 0],
+					[-side, 0],
+					[0, side],
+					[0, -side],
+				]) {
+					// drawn again past each edge, so the picture joins itself when it is slid round
+					const cell = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, reach);
+					cell.addColorStop(0, hot ? "rgba(255, 248, 220, 0.6)" : "rgba(140, 50, 0, 0.55)");
+					cell.addColorStop(1, hot ? "rgba(255, 248, 220, 0)" : "rgba(140, 50, 0, 0)");
+					g.fillStyle = cell;
+					g.beginPath();
+					g.arc(x + dx, y + dy, reach, 0, 6.283);
+					g.fill();
+				}
 			}
+			for (const body of MOONS) body.ground = rock(body === MOONS[0] ? 128 : 112);
+		}
+
+		/** Fire leaving the star: an arch of gas that rises from its edge and falls back, and sparks thrown clear of it. */
+		function erupt(t) {
+			const angle = random() * 6.283;
+			const big = random() < 0.3;
+			loops.push({
+				angle,
+				wide: 0.1 + random() * 0.2,
+				tall: radius * (big ? 0.55 + random() * 0.5 : 0.16 + random() * 0.26),
+				born: t,
+				life: big ? 4 + random() * 3 : 1.8 + random() * 2.2,
+			});
+			if (big) {
+				for (let i = 0; i < 9; i++) {
+					const way = angle + (random() - 0.5) * 0.5;
+					sparks.push({
+						way,
+						speed: radius * (0.5 + random() * 0.9),
+						born: t + random() * 0.6,
+						life: 1.4 + random() * 1.6,
+						size: 0.6 + random() * 1,
+					});
+				}
+			}
+			nextLoop = t + 0.8 + random() * 1.8;
 		}
 
 		function star(t) {
 			const x = width / 2;
 			const y = height / 2;
-			// the light around it: close in, and gone within a radius or so
-			const glow = context.createRadialGradient(x, y, radius * 0.9, x, y, radius * 2.3);
-			glow.addColorStop(0, "rgba(255, 190, 110, 0.3)");
-			glow.addColorStop(0.3, "rgba(255, 170, 90, 0.09)");
-			glow.addColorStop(1, "rgba(255, 170, 90, 0)");
+			const beat =
+				1 + 0.04 * Math.sin(t * 2.1) + 0.03 * Math.sin(t * 5.3 + 1) + (flash ? 0.25 * Math.max(0, 1 - (t - flash.born) / 0.9) : 0);
+
+			context.globalCompositeOperation = "lighter";
+			// the corona: ragged and never still, a little longer here and shorter there from one moment to the next
+			const RAGS = 180;
+			for (let i = 0; i < RAGS; i++) {
+				const angle = (i / RAGS) * 6.283;
+				const flicker = 0.5 + 0.5 * Math.sin(i * 12.9898 + t * (1.1 + (i % 5) * 0.37)) * Math.sin(i * 4.37 - t * 0.83);
+				const reach = radius * (1.2 + 0.75 * flicker * beat);
+				const rag = context.createRadialGradient(x, y, radius * 0.9, x, y, reach);
+				rag.addColorStop(0, "rgba(255, 176, 84, 0.09)");
+				rag.addColorStop(1, "rgba(255, 140, 50, 0)");
+				context.fillStyle = rag;
+				context.beginPath();
+				context.moveTo(x, y);
+				context.arc(x, y, reach, angle - 0.05, angle + 0.05);
+				context.fill();
+			}
+			const glow = context.createRadialGradient(x, y, radius * 0.9, x, y, radius * 2.6 * beat);
+			glow.addColorStop(0, "rgba(255, 180, 96, 0.34)");
+			glow.addColorStop(0.35, "rgba(255, 150, 70, 0.1)");
+			glow.addColorStop(1, "rgba(255, 150, 70, 0)");
 			context.fillStyle = glow;
 			context.beginPath();
-			context.arc(x, y, radius * 2.3, 0, 6.283);
+			context.arc(x, y, radius * 2.6 * beat, 0, 6.283);
 			context.fill();
 
-			// the disc: brightest in the middle, darker and redder toward its edge, as a real star looks
+			// arches of gas along its edge
+			if (t > nextLoop) erupt(t);
+			loops = loops.filter((loop) => t - loop.born < loop.life);
+			for (const loop of loops) {
+				const age = (t - loop.born) / loop.life;
+				const rise = Math.sin(Math.PI * Math.min(1, age * 1.15)) * loop.tall;
+				const from = loop.angle - loop.wide;
+				const to = loop.angle + loop.wide;
+				const peak = radius + rise * 2;
+				context.strokeStyle = `rgba(255, 150, 70, ${0.75 * Math.sin(Math.PI * age)})`;
+				for (const [thick, light] of [
+					[radius * 0.12, 0.16],
+					[radius * 0.04, 0.9],
+				]) {
+					context.globalAlpha = light;
+					context.lineWidth = Math.max(0.8, thick);
+					context.beginPath();
+					context.moveTo(x + Math.cos(from) * radius * 0.98, y + Math.sin(from) * radius * 0.98);
+					context.quadraticCurveTo(
+						x + Math.cos(loop.angle) * peak,
+						y + Math.sin(loop.angle) * peak,
+						x + Math.cos(to) * radius * 0.98,
+						y + Math.sin(to) * radius * 0.98,
+					);
+					context.stroke();
+				}
+				context.globalAlpha = 1;
+			}
+			// sparks thrown clear, slowing and going out
+			sparks = sparks.filter((spark) => t - spark.born < spark.life);
+			for (const spark of sparks) {
+				const age = (t - spark.born) / spark.life;
+				if (age < 0) continue;
+				const out = radius + spark.speed * (1 - (1 - age) ** 2) * 1.6;
+				context.fillStyle = `rgba(255, 190, 120, ${0.9 * (1 - age)})`;
+				context.beginPath();
+				context.arc(x + Math.cos(spark.way) * out, y + Math.sin(spark.way) * out, spark.size, 0, 6.283);
+				context.fill();
+			}
+			context.globalCompositeOperation = "source-over";
+
+			// the disc: brightest in the middle, darker and redder toward its edge
 			const disc = context.createRadialGradient(x, y, 0, x, y, radius);
-			disc.addColorStop(0, "#fff1c9");
+			disc.addColorStop(0, "#fff3cf");
 			disc.addColorStop(0.45, "#ffd27a");
-			disc.addColorStop(0.8, "#f5a544");
-			disc.addColorStop(0.96, "#c9701f");
-			disc.addColorStop(1, "#a85a16");
+			disc.addColorStop(0.8, "#f79f3c");
+			disc.addColorStop(0.96, "#c9651a");
+			disc.addColorStop(1, "#a34f10");
 			context.fillStyle = disc;
 			context.beginPath();
 			context.arc(x, y, radius, 0, 6.283);
 			context.fill();
 
-			// its surface, turning slowly, and darkened again at the edge so the star stays a ball
+			// its surface boils: two sheets of cells slide over each other at different speeds
 			context.save();
 			context.beginPath();
 			context.arc(x, y, radius, 0, 6.283);
 			context.clip();
-			const side = surface.width;
-			const slide = (t * radius * 0.018) % (side / 2);
-			context.globalAlpha = 0.24;
-			context.drawImage(surface, x - side / 2 + slide, y - side / 2 + Math.sin(t * 0.05) * radius * 0.12, side, side);
-			context.drawImage(surface, x - side - side / 2 + slide + side / 2, y - side / 2 + radius * 0.7, side, side);
+			const side = radius * 3.2;
+			for (const [pace, alpha, turn] of [
+				[0.11, 0.5, 0],
+				[-0.07, 0.38, 1.9],
+			]) {
+				const slide = (((t * pace * side) % side) + side) % side;
+				context.globalAlpha = alpha * (0.85 + 0.15 * Math.sin(t * 1.7 + turn));
+				for (const offset of [-side, 0]) {
+					context.drawImage(surface, x - side / 2 + slide + offset, y - side / 2 + Math.sin(t * 0.21 + turn) * radius * 0.2, side, side);
+				}
+			}
 			context.globalAlpha = 1;
-			const limb = context.createRadialGradient(x, y, radius * 0.55, x, y, radius);
-			limb.addColorStop(0, "rgba(120, 50, 0, 0)");
-			limb.addColorStop(0.85, "rgba(120, 50, 0, 0.28)");
-			limb.addColorStop(1, "rgba(90, 35, 0, 0.62)");
+			// a flare: a patch of the surface that blazes for a moment
+			if (t > nextFlash) {
+				const way = random() * 6.283;
+				const far = random() * 0.7;
+				flash = { x: Math.cos(way) * far, y: Math.sin(way) * far, born: t };
+				nextFlash = t + 2.5 + random() * 4;
+			}
+			if (flash && t - flash.born < 1.4) {
+				const age = (t - flash.born) / 1.4;
+				const reach = radius * (0.25 + 0.5 * age);
+				const blaze = context.createRadialGradient(
+					x + flash.x * radius,
+					y + flash.y * radius,
+					0,
+					x + flash.x * radius,
+					y + flash.y * radius,
+					reach,
+				);
+				blaze.addColorStop(0, `rgba(255, 255, 240, ${0.95 * (1 - age)})`);
+				blaze.addColorStop(1, "rgba(255, 240, 200, 0)");
+				context.globalCompositeOperation = "lighter";
+				context.fillStyle = blaze;
+				context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+				context.globalCompositeOperation = "source-over";
+			}
+			const limb = context.createRadialGradient(x, y, radius * 0.5, x, y, radius);
+			limb.addColorStop(0, "rgba(120, 45, 0, 0)");
+			limb.addColorStop(0.85, "rgba(120, 45, 0, 0.3)");
+			limb.addColorStop(1, "rgba(90, 30, 0, 0.66)");
 			context.fillStyle = limb;
 			context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 			context.restore();
 		}
 
 		/** Where a moon is at `t`, and whether it is on the near side of its orbit. */
-		function where(moon, t) {
-			const angle = moon.start + (t / moon.turn) * 6.283;
-			const reach = moon.orbit * radius;
+		function where(body, t) {
+			const angle = body.start + (t / body.turn) * 6.283;
+			const reach = body.orbit * radius;
 			const flatX = reach * Math.cos(angle);
-			const flatY = reach * Math.sin(angle) * moon.flat;
+			const flatY = reach * Math.sin(angle) * body.flat;
 			return {
-				x: width / 2 + flatX * Math.cos(moon.lean) - flatY * Math.sin(moon.lean),
-				y: height / 2 + flatX * Math.sin(moon.lean) + flatY * Math.cos(moon.lean),
+				x: width / 2 + flatX * Math.cos(body.lean) - flatY * Math.sin(body.lean),
+				y: height / 2 + flatX * Math.sin(body.lean) + flatY * Math.cos(body.lean),
 				near: Math.sin(angle) > 0,
 				depth: Math.sin(angle),
 			};
 		}
 
-		/** A small grey moon: lit on the side that faces the star, dark on the other. */
+		/** A moon: rough, cratered rock that turns slowly, lit on the side that faces the star and black on the other. */
 		function moon(body, t) {
 			const place = where(body, t);
-			const size = Math.max(1.6, body.size * radius * (1 + 0.12 * place.depth));
+			const size = Math.max(2.4, body.size * radius * (1 + 0.12 * place.depth));
 			const away = Math.hypot(place.x - width / 2, place.y - height / 2) || 1;
 			const towardX = (width / 2 - place.x) / away;
 			const towardY = (height / 2 - place.y) / away;
+
+			context.save();
+			context.beginPath();
+			// not quite round: a moon this small is a lump of rock
+			for (let i = 0; i <= 20; i++) {
+				const angle = (i / 20) * 6.283;
+				const lump = size * (1 + 0.05 * Math.sin(angle * 3 + body.start) + 0.035 * Math.sin(angle * 7 + body.turn));
+				const px = place.x + Math.cos(angle) * lump;
+				const py = place.y + Math.sin(angle) * lump;
+				if (i) context.lineTo(px, py);
+				else context.moveTo(px, py);
+			}
+			context.clip();
+			// its ground, turning
+			context.translate(place.x, place.y);
+			context.rotate(t * body.spin);
+			context.drawImage(body.ground, -size * 1.5, -size * 1.5, size * 3, size * 3);
+			context.setTransform(ratio, 0, 0, ratio, 0, 0);
 			// seen from the near side, most of the lit half faces away from us; from the far side, toward us
-			const facing = place.near ? 0.75 : 0.25;
-			const lit = context.createRadialGradient(
+			const facing = place.near ? 0.85 : 0.3;
+			const shade = context.createRadialGradient(
 				place.x + towardX * size * facing,
 				place.y + towardY * size * facing,
-				size * 0.05,
+				size * 0.1,
 				place.x,
 				place.y,
-				size * 1.2,
+				size * 1.35,
 			);
-			lit.addColorStop(0, "#f3ead9");
-			lit.addColorStop(0.3, "#9d9689");
-			lit.addColorStop(0.72, "#1c1a17");
-			lit.addColorStop(1, "#000000");
-			context.fillStyle = lit;
-			context.beginPath();
-			context.arc(place.x, place.y, size, 0, 6.283);
-			context.fill();
+			shade.addColorStop(0, "rgba(255, 236, 205, 0.3)");
+			shade.addColorStop(0.3, "rgba(0, 0, 0, 0)");
+			shade.addColorStop(0.62, "rgba(0, 0, 0, 0.78)");
+			shade.addColorStop(1, "rgba(0, 0, 0, 0.98)");
+			context.fillStyle = shade;
+			context.fillRect(place.x - size * 1.2, place.y - size * 1.2, size * 2.4, size * 2.4);
+			context.restore();
 		}
 
 		function draw(time) {
