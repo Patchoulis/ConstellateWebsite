@@ -275,21 +275,30 @@
 			},
 			{ rootMargin: "0px 0px -8% 0px" },
 		);
+		// more of the page arrives as it is scrolled to, neighbours one after another
+		for (const element of $$(".section-head, .dl, .faq details, .orbit, .explorer, .closing > *")) element.classList.add("reveal");
+		for (const [index, element] of $$(".trio .card, .grid-2 .card, .downloads .dl").entries())
+			element.style.transitionDelay = `${(index % 4) * 90}ms`;
 		for (const element of $$(".reveal")) seen.observe(element);
 	}
 
-	/* ───────── The sky: clusters of stars that glow in their colour, and link up under the pointer ───────── */
+	/* ───────── The sky: galaxies of stars that turn slowly, link up under the pointer, and now and then a shooting star ───────── */
 	const canvas = $("#sky");
 	if (canvas && canvas.getContext) {
 		const context = canvas.getContext("2d");
-		const COLOURS = ["#a78bfa", "#7cc4ff", "#5eead4", "#fde68a", "#f9a8d4", "#86efac", "#fca5a5", "#93c5fd"];
+		// white and silver, a little gold: the sky is black, and nothing in it is purple
+		const COLOURS = ["#ffffff", "#e9e9e9", "#ffd76a", "#d5dde8", "#f4ecd8", "#ffffff"];
 		const GOLDEN = Math.PI * (3 - Math.sqrt(5));
 		let width = 0;
 		let height = 0;
 		let ratio = 1;
+		let clusters = [];
 		let stars = [];
 		let dust = [];
-		let glow = null;
+		let sprites = {};
+		let streaks = [];
+		let nextStreak = 1.5;
+		let drift = 0;
 		const pointer = { x: -9999, y: -9999, on: false };
 
 		// a small seeded generator, so the sky is the same on every visit
@@ -307,62 +316,80 @@
 			canvas.width = Math.round(width * ratio);
 			canvas.height = Math.round(height * ratio);
 			seed = 20261128;
+			clusters = [];
 			stars = [];
 			dust = [];
 
-			// clusters sit around the edges, leaving the words in the middle readable
-			const count = width < 700 ? 6 : 11;
-			const clusters = [];
+			// galaxies sit around the edges, leaving the words in the middle readable
+			const narrow = width < 700;
+			const count = narrow ? 6 : 11;
 			for (let i = 0; i < count; i++) {
 				const side = i % 2 ? 1 : -1;
 				const row = Math.floor(i / 2) / Math.ceil(count / 2);
-				const x = width / 2 + side * width * (0.3 + random() * 0.19);
-				const y = height * (0.04 + row * 0.62 + random() * 0.08);
-				const radius = Math.min(width, 1400) * (0.045 + random() * 0.04);
-				clusters.push({ x, y, radius, colour: COLOURS[i % COLOURS.length] });
+				clusters.push({
+					x: width / 2 + side * width * (narrow ? 0.34 + random() * 0.2 : 0.3 + random() * 0.19),
+					y: height * (0.04 + row * 0.62 + random() * 0.08),
+					radius: Math.min(Math.max(width, 520), 1400) * (0.045 + random() * 0.04),
+					colour: COLOURS[i % COLOURS.length],
+					// each turns at its own pace, some the other way
+					spin: (0.012 + random() * 0.02) * (random() < 0.5 ? -1 : 1),
+					tilt: 0.55 + random() * 0.45,
+				});
 			}
 			for (const [index, cluster] of clusters.entries()) {
 				const members = Math.round((cluster.radius * cluster.radius) / 55);
 				const turn = random() * 6.28;
 				for (let i = 1; i <= members; i++) {
-					const distance = cluster.radius * Math.sqrt(i / members);
-					const angle = i * GOLDEN + turn;
 					stars.push({
-						x: cluster.x + distance * Math.cos(angle),
-						y: cluster.y + distance * Math.sin(angle),
-						size: random() < 0.06 ? 2.1 : 1.1,
-						colour: cluster.colour,
 						cluster: index,
+						distance: cluster.radius * Math.sqrt(i / members),
+						angle: i * GOLDEN + turn,
+						size: random() < 0.06 ? 2.1 : 1.1,
+						colour: random() < 0.12 ? "#ffd76a" : cluster.colour,
 						phase: random() * 6.28,
+						x: 0,
+						y: 0,
 					});
 				}
 			}
-			for (let i = 0; i < Math.round((width * height) / 5200); i++) {
+			for (let i = 0; i < Math.round((width * height) / 2200); i++) {
 				dust.push({
 					x: random() * width,
 					y: random() * height,
 					size: random() * 1.1 + 0.2,
 					phase: random() * 6.28,
 					speed: 0.4 + random() * 1.2,
+					depth: 0.2 + random() * 0.8,
+					bright: random() < 0.09,
 				});
 			}
 
-			// the glow is painted once: each cluster's halo in its colour
-			glow = document.createElement("canvas");
-			glow.width = canvas.width;
-			glow.height = canvas.height;
-			const g = glow.getContext("2d");
-			g.scale(ratio, ratio);
-			g.globalCompositeOperation = "lighter";
-			for (const cluster of clusters) {
-				const halo = g.createRadialGradient(cluster.x, cluster.y, cluster.radius * 0.2, cluster.x, cluster.y, cluster.radius * 1.9);
-				halo.addColorStop(0, cluster.colour + "3a");
-				halo.addColorStop(0.55, cluster.colour + "14");
-				halo.addColorStop(1, cluster.colour + "00");
+			// the glow is each star's own: one soft disc per colour, drawn under every star of that colour
+			sprites = {};
+			for (const colour of [...COLOURS, "#ffd76a", "#e4e4e4"]) {
+				if (sprites[colour]) continue;
+				const sprite = document.createElement("canvas");
+				sprite.width = sprite.height = 64;
+				const g = sprite.getContext("2d");
+				const halo = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+				halo.addColorStop(0, colour);
+				halo.addColorStop(0.12, colour + "cc");
+				halo.addColorStop(0.3, colour + "40");
+				halo.addColorStop(1, colour + "00");
 				g.fillStyle = halo;
-				g.beginPath();
-				g.arc(cluster.x, cluster.y, cluster.radius * 1.9, 0, 6.29);
-				g.fill();
+				g.fillRect(0, 0, 64, 64);
+				sprites[colour] = sprite;
+			}
+			place(0);
+		}
+
+		/** Where every star is at time `t`: each galaxy turned a little further, seen at its tilt. */
+		function place(t) {
+			for (const star of stars) {
+				const cluster = clusters[star.cluster];
+				const angle = star.angle + t * cluster.spin * (1.4 - star.distance / cluster.radius);
+				star.x = cluster.x + star.distance * Math.cos(angle);
+				star.y = cluster.y + star.distance * Math.sin(angle) * cluster.tilt;
 			}
 		}
 
@@ -380,18 +407,54 @@
 			return best;
 		}
 
+		function shoot(t) {
+			const fromLeft = random() < 0.5;
+			const speed = 520 + random() * 380;
+			const angle = (fromLeft ? 0.35 : Math.PI - 0.35) + (random() - 0.5) * 0.3;
+			streaks.push({
+				x: fromLeft ? random() * width * 0.5 : width * (0.5 + random() * 0.5),
+				y: random() * height * 0.45,
+				vx: Math.cos(angle) * speed,
+				vy: Math.sin(angle) * speed,
+				born: t,
+				life: 0.7 + random() * 0.5,
+			});
+			nextStreak = t + 1.2 + random() * 3.2;
+		}
+
+		let last = 0;
 		function draw(time) {
 			const t = time / 1000;
+			const step = Math.min(0.05, Math.max(0, t - last));
+			last = t;
 			context.setTransform(ratio, 0, 0, ratio, 0, 0);
 			context.clearRect(0, 0, width, height);
-			context.drawImage(glow, 0, 0, width, height);
+			context.globalCompositeOperation = "lighter";
 
+			// far stars drift sideways, the near ones faster, and fall behind as the page scrolls
+			drift += step * 4;
 			for (const mote of dust) {
-				context.globalAlpha = 0.25 + 0.3 * Math.sin(t * mote.speed + mote.phase);
-				context.fillStyle = "#cdd3ea";
-				context.fillRect(mote.x, mote.y, mote.size, mote.size);
+				let x = (mote.x + drift * mote.depth) % width;
+				if (x < 0) x += width;
+				let y = (mote.y - scrollY * 0.12 * mote.depth) % height;
+				if (y < 0) y += height;
+				context.globalAlpha = 0.2 + 0.35 * mote.depth * (0.6 + 0.4 * Math.sin(t * mote.speed + mote.phase));
+				if (mote.bright) {
+					// a near star: its glow breathes, and it has a four-pointed flare
+					const beat = 0.55 + 0.45 * Math.sin(t * mote.speed * 1.6 + mote.phase);
+					const reach = 9 + 9 * beat;
+					context.globalAlpha = 0.35 + 0.55 * beat;
+					context.drawImage(sprites["#e4e4e4"], x - reach, y - reach, reach * 2, reach * 2);
+					context.fillStyle = "#ffffff";
+					context.fillRect(x - reach * 0.7, y - 0.4, reach * 1.4, 0.8);
+					context.fillRect(x - 0.4, y - reach * 0.7, 0.8, reach * 1.4);
+				} else {
+					context.fillStyle = "#e4e4e4";
+					context.fillRect(x, y, mote.size, mote.size);
+				}
 			}
 
+			place(t);
 			const focus = nearest();
 			if (focus) {
 				// link the star under the pointer to its closest neighbours, as the app does for a paper
@@ -421,11 +484,28 @@
 
 			for (const star of stars) {
 				const lit = focus && star.cluster === focus.cluster;
-				context.globalAlpha = (lit ? 0.95 : 0.6) + 0.25 * Math.sin(t * 1.3 + star.phase);
-				context.fillStyle = star.colour;
+				context.globalAlpha = (lit ? 0.95 : 0.55) + 0.3 * Math.sin(t * 1.3 + star.phase);
+				const reach = star.size * (lit ? 7 : 4.5);
+				context.drawImage(sprites[star.colour], star.x - reach, star.y - reach, reach * 2, reach * 2);
+			}
+
+			context.globalCompositeOperation = "source-over";
+			if (t > nextStreak) shoot(t);
+			streaks = streaks.filter((streak) => t - streak.born < streak.life);
+			for (const streak of streaks) {
+				const age = (t - streak.born) / streak.life;
+				const x = streak.x + streak.vx * (t - streak.born);
+				const y = streak.y + streak.vy * (t - streak.born);
+				const tail = context.createLinearGradient(x, y, x - streak.vx * 0.16, y - streak.vy * 0.16);
+				tail.addColorStop(0, `rgba(255, 255, 255, ${0.9 * Math.sin(Math.PI * age)})`);
+				tail.addColorStop(1, "rgba(255, 255, 255, 0)");
+				context.globalAlpha = 1;
+				context.strokeStyle = tail;
+				context.lineWidth = 1.4;
 				context.beginPath();
-				context.arc(star.x, star.y, star.size * (lit ? 1.25 : 1), 0, 6.29);
-				context.fill();
+				context.moveTo(x, y);
+				context.lineTo(x - streak.vx * 0.16, y - streak.vy * 0.16);
+				context.stroke();
 			}
 			context.globalAlpha = 1;
 		}
@@ -457,13 +537,18 @@
 			else running = false;
 		}).observe(canvas);
 		let pending = 0;
+		let builtFor = 0;
 		addEventListener("resize", () => {
+			// a phone's address bar sliding away changes the height only: the sky is not rebuilt for that
+			if (Math.abs(innerWidth - builtFor) < 2) return;
 			clearTimeout(pending);
 			pending = setTimeout(() => {
+				builtFor = innerWidth;
 				build();
 				draw(0);
 			}, 120);
 		});
+		builtFor = innerWidth;
 		build();
 		draw(0);
 	}
