@@ -1663,7 +1663,8 @@ html {
 		--screen: calc(100vh - var(--bar));
 	}
 	html {
-		scroll-snap-type: y proximity;
+		/* the page itself glides between sections (script.js): it starts sooner and lands softer than the browser's snap */
+		scroll-snap-type: none;
 		scroll-padding-top: var(--bar);
 	}
 	.hero {
@@ -1823,4 +1824,15 @@ html {
 .lightbox-close:focus-visible {
 	outline: 2px solid var(--star);
 	outline-offset: 2px;
+}
+
+/* ── A still sky, on a device that is given one picture: it drifts a little, which costs nothing ── */
+html[data-tier="still"] #sky {
+	animation: adrift 80s ease-in-out infinite alternate;
+	transform-origin: 50% 30%;
+}
+@keyframes adrift {
+	to {
+		transform: scale(1.06) translate3d(-1%, 1%, 0);
+	}
 }

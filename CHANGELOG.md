@@ -5,6 +5,27 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.4] - 2026-11-28
+
+### Added
+
+- The nebulae and the star are painted by the graphics card where there is one, which is smoother and costs the
+  device less.
+- The gas of a nebula behaves as a fluid: the pointer pushes it aside as it passes, and when the pointer has gone
+  the gas rushes back in before it comes to rest.
+- The page suits itself to the device. A capable one gets everything; a weaker one gets the same sky as a film of
+  a few frames a second, with nothing answering the pointer; the weakest gets a still picture. A device that turns
+  out slower than it looked is moved down by itself.
+
+### Changed
+
+- On a wide window with a mouse, one turn of the wheel takes the page to the next section, setting off at once and
+  coming to rest gently.
+
+### Removed
+
+- The streaks of gas that trailed the pointer.
+
 ## [0.1.3] - 2026-11-28
 
 ### Added
@@ -86,7 +107,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.4...HEAD
+[0.1.4]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.4
 [0.1.3]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.3
 [0.1.2]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.2
 [0.1.1]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.1

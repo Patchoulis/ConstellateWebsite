@@ -61,6 +61,21 @@ happen at once, run the Pages workflow by hand (Actions, Pages, Run workflow), o
 The site is the contents of `dist/` after `node scripts/build.mjs --latest`, and can be served by anything. On
 Cloudflare Pages: no framework preset, that build command, `dist` as the output directory.
 
+## What a device is given
+
+The sky and the star are drawn in one of three ways, chosen by `script.js` when the page opens and lowered if
+frames come slowly:
+
+| Tier  | What is drawn                                                           | Who gets it                                                       |
+| ----- | ----------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| full  | every frame; the pointer moves the gas                                  | a device with spare power                                         |
+| lite  | the same pictures about ten times a second; nothing answers the pointer | two processor cores or 2 GB of memory or fewer, or data saving on |
+| still | one picture                                                             | reduced motion asked for, or too slow for lite                    |
+
+The gas and the star are painted with WebGL 1 (no extensions) where the browser has it on a real graphics card,
+and on a plain canvas where it has not. To look at one tier, add `?sky=full`, `?sky=lite` or `?sky=still` to the
+address; `?gl=any` accepts a software imitation of a graphics card, for testing.
+
 ## Downloads
 
 `script.js` reads the visitor's system and puts its download first: the installer on Windows, the AppImage and the
