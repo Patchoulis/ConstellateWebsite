@@ -15,6 +15,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- The whole page is about what Constellate lets you do: the section on what a run does is now six steps from a
+  conference to its trends, and how the app is built, and which services it calls, is no longer described.
 - The page answers faster. A download's panel lights up the moment the pointer is on it, the top bar no longer
   blurs what moves behind it, and the script and the stylesheet are published minified.
 - Scrolling settles on a section only when it stops near one, instead of always being pulled to the next.
