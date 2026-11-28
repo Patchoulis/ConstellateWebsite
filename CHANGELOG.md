@@ -5,6 +5,17 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.7] - 2026-11-28
+
+### Changed
+
+- The star gives off light: its surface is white where it is hottest and flickers, its glow reaches further, and
+  now and then the whole star burns brighter for a while.
+
+### Removed
+
+- The line under the name at the foot of the page.
+
 ## [0.1.6] - 2026-11-28
 
 ### Changed
@@ -143,7 +154,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.6...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.7...HEAD
+[0.1.7]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.7
 [0.1.6]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.6
 [0.1.5]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.5
 [0.1.4]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.4
