@@ -1277,71 +1277,7 @@ ul.plain b,
 	}
 }
 
-/* ── Orbits: around the icon at the end, and in the corner of the pipeline's step ── */
-.orbits {
-	position: relative;
-	width: 260px;
-	height: 260px;
-	display: grid;
-	place-items: center;
-	margin-bottom: 6px;
-}
-.orbits i {
-	position: absolute;
-	inset: 0;
-	margin: auto;
-	border: 1px solid var(--line-2);
-	border-radius: 50%;
-	animation: turn 18s linear infinite;
-}
-.orbits i::after {
-	content: "";
-	position: absolute;
-	top: -4px;
-	left: 50%;
-	width: 7px;
-	height: 7px;
-	margin-left: -3.5px;
-	border-radius: 50%;
-	background: #fff;
-	box-shadow:
-		0 0 6px 1px #fff,
-		0 0 22px 6px rgba(255, 255, 255, 0.45);
-}
-.orbits i:nth-child(1) {
-	width: 130px;
-	height: 130px;
-	animation-duration: 9s;
-}
-.orbits i:nth-child(2) {
-	width: 190px;
-	height: 190px;
-	animation-duration: 16s;
-	animation-direction: reverse;
-}
-.orbits i:nth-child(2)::after {
-	background: var(--star);
-	box-shadow:
-		0 0 6px 1px var(--star),
-		0 0 22px 6px rgba(255, 215, 106, 0.5);
-}
-.orbits i:nth-child(3) {
-	width: 256px;
-	height: 256px;
-	animation-duration: 28s;
-	border-style: dashed;
-	border-color: var(--line);
-}
-.orbits i:nth-child(3)::after {
-	width: 5px;
-	height: 5px;
-	top: -3px;
-}
-.closing .orbits img {
-	margin: 0;
-	border-radius: 16px;
-	box-shadow: 0 0 50px rgba(255, 255, 255, 0.16);
-}
+/* ── An orbit turns in the corner of the pipeline's step ── */
 @keyframes turn {
 	to {
 		transform: rotate(360deg);
@@ -1590,9 +1526,6 @@ html {
 		display: block;
 		padding: 6px 0;
 	}
-	.orbits {
-		transform: scale(0.85);
-	}
 	.closing {
 		padding: 90px 20px 80px;
 	}
@@ -1608,4 +1541,25 @@ html {
 }
 .hero .btn.ghost {
 	background: rgba(0, 0, 0, 0.72);
+}
+
+/* ── The small solar system at the end of the page (drawn by script.js) ── */
+.system {
+	display: block;
+	width: min(760px, 100%);
+	aspect-ratio: 16 / 9;
+	margin: 0 auto 4px;
+}
+@media (max-width: 560px) {
+	.system {
+		aspect-ratio: 4 / 3;
+	}
+}
+
+/* ── A few far wisps of gas behind the whole page, so the black is not empty ── */
+.stars {
+	background:
+		radial-gradient(620px 240px at 86% 28%, rgba(196, 214, 255, 0.05), transparent 70%),
+		radial-gradient(520px 300px at 6% 68%, rgba(255, 221, 165, 0.04), transparent 70%),
+		radial-gradient(380px 380px at 62% 96%, rgba(196, 232, 226, 0.035), transparent 70%);
 }

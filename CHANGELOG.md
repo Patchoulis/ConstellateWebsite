@@ -9,8 +9,10 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- The sky moves: galaxies of stars turn slowly, stars drift behind the whole page and each has its own glow, and
-  shooting stars cross the top of the page. Orbits turn around the icon at the end and in the pipeline's steps.
+- The sky moves: nebulae hold scattered stars, and a constellation draws itself inside one now and then or under
+  the pointer. Stars drift behind the whole page, each with its own glow, shooting stars cross the top, and a far
+  planet and a galaxy keep the black from being empty. A small solar system turns at the end of the page: a sun, planets lit from
+  its side, a moon, rings and a belt of rock.
 - Scrolling settles on a section when it stops near one, and the list of features and the links at the top snap as
   they are swiped.
 - On a phone or a tablet, the links to the page's sections stay in reach under the top bar, and an enlarged
@@ -20,7 +22,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - The page is black, white and gold: no purple, no colour gradients. Panels are square and share their dividing
   lines in place of separate rounded cards, and the text is set in the system's own typeface.
-- Constellate's new white icon.
+- Constellate's new white mark, with nothing behind it.
 - The headline says what the app maps: a field of research.
 
 ### Fixed
