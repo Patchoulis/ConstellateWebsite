@@ -331,6 +331,319 @@
 		for (const element of $$(".reveal")) seen.observe(element);
 	}
 
+	/* ───────── Snap: on a wide window with a mouse, the page glides from one screen-sized section to the next ───────── */
+	const snaps = matchMedia("(min-width: 1021px) and (min-height: 640px) and (hover: hover)");
+	{
+		const BAR = 57;
+		let gliding = 0;
+		let rested = 0;
+		let turned = 0;
+		let settle = 0;
+		let from = scrollY;
+		/** Where the page can rest: the top of each section, and the picture of the app in the middle of the screen. */
+		const stops = () => {
+			const most = document.documentElement.scrollHeight - innerHeight;
+			const found = $$(".hero-inner, .window.hero-shot, main > .section, .closing").map((element) => {
+				const box = element.getBoundingClientRect();
+				const top = element.classList.contains("hero-shot") ? box.top + box.height / 2 - (innerHeight + BAR) / 2 : box.top - BAR;
+				return { at: Math.max(0, Math.min(most, Math.round(top + scrollY))), tall: box.height > innerHeight - BAR + 40 ? box.height : 0 };
+			});
+			found.push({ at: most, tall: 0 });
+			return found;
+		};
+		/** Glides to `to`, gently: slow away, slow to rest. Anything the reader does stops it. */
+		function glide(to) {
+			cancelAnimationFrame(gliding);
+			const start = scrollY;
+			const far = to - start;
+			if (Math.abs(far) < 2) return;
+			const long = Math.max(520, Math.min(1000, 420 + Math.abs(far) * 0.55));
+			const began = performance.now();
+			const root = document.documentElement;
+			root.style.scrollBehavior = "auto";
+			const step = (now) => {
+				const part = Math.min(1, (now - began) / long);
+				const eased = part < 0.5 ? 4 * part ** 3 : 1 - (-2 * part + 2) ** 3 / 2;
+				scrollTo(0, start + far * eased);
+				if (part < 1) gliding = requestAnimationFrame(step);
+				else {
+					gliding = 0;
+					rested = now;
+					from = scrollY;
+					root.style.scrollBehavior = "";
+				}
+			};
+			gliding = requestAnimationFrame(step);
+		}
+		const halt = () => {
+			if (!gliding) return;
+			cancelAnimationFrame(gliding);
+			gliding = 0;
+			document.documentElement.style.scrollBehavior = "";
+		};
+		/** The stop the page is at or nearest, and whether it is in the middle of a section taller than the screen. */
+		const here = (all) => {
+			let nearest = 0;
+			for (let i = 1; i < all.length; i++) if (Math.abs(all[i].at - scrollY) < Math.abs(all[nearest].at - scrollY)) nearest = i;
+			return nearest;
+		};
+		const inside = (all, way) => {
+			// within a section taller than the screen, the page scrolls as usual until its end comes into view
+			for (const stop of all) {
+				if (!stop.tall) continue;
+				const end = stop.at + stop.tall - (innerHeight - BAR);
+				if (way > 0 ? scrollY >= stop.at - 2 && scrollY < end - 2 : scrollY > stop.at + 2 && scrollY <= end + 2) return true;
+			}
+			return false;
+		};
+		// the wheel: as soon as it turns, the page sets off for the next section in that direction
+		addEventListener(
+			"wheel",
+			(event) => {
+				if (!snaps.matches || reduced || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+				if (lightboxOpen()) return;
+				const now = performance.now();
+				if (gliding || now - rested < 260) {
+					// a turn of the wheel is one section: what is left of it does not carry the page on
+					event.preventDefault();
+					return;
+				}
+				const way = Math.sign(event.deltaY);
+				const all = stops();
+				if (!way || inside(all, way)) return;
+				event.preventDefault();
+				turned += event.deltaY;
+				if (Math.abs(turned) < 8) return;
+				turned = 0;
+				const at = here(all);
+				// from between two stops, the next one in the wheel's direction; from a stop, the one after it
+				let next = at;
+				if (Math.abs(all[at].at - scrollY) < 6 || Math.sign(all[at].at - scrollY) !== way) next = at + way;
+				next = Math.max(0, Math.min(all.length - 1, next));
+				glide(all[next].at);
+			},
+			{ passive: false },
+		);
+		// the keyboard, the scrollbar and links: once the page has stopped away from a section, it settles on one
+		addEventListener(
+			"scroll",
+			() => {
+				if (!snaps.matches || reduced || gliding) return;
+				clearTimeout(settle);
+				settle = setTimeout(() => {
+					if (gliding || lightboxOpen()) return;
+					const all = stops();
+					const way = Math.sign(scrollY - from) || 1;
+					if (inside(all, way)) {
+						from = scrollY;
+						return;
+					}
+					const at = here(all);
+					let next = at;
+					// a little way out of a section is enough to go on to the next
+					if (Math.sign(all[at].at - scrollY) !== way && Math.abs(scrollY - from) > innerHeight * 0.04) next = at + way;
+					next = Math.max(0, Math.min(all.length - 1, next));
+					from = all[next].at;
+					glide(all[next].at);
+				}, 130);
+			},
+			{ passive: true },
+		);
+		for (const kind of ["pointerdown", "keydown", "touchstart"]) addEventListener(kind, halt, { passive: true });
+	}
+	function lightboxOpen() {
+		const box = $("#lightbox");
+		return Boolean(box && box.open);
+	}
+
+	/* ───────── How much the device can take ───────── */
+	// "full": everything, every frame, and the pointer stirs the gas.
+	// "lite": the same pictures a few times a second, like a film, and nothing answers the pointer.
+	// "still": one picture.
+	// A device starts where its hardware suggests, and is moved down when frames come slowly. `?sky=full|lite|still`
+	// in the address chooses one, for looking at each.
+	const asked = /[?&]sky=(full|lite|still)\b/.exec(location.search);
+	const weak =
+		(navigator.hardwareConcurrency || 8) <= 2 ||
+		(navigator.deviceMemory || 8) <= 2 ||
+		Boolean(navigator.connection && navigator.connection.saveData);
+	let tier = asked ? asked[1] : reduced ? "still" : weak ? "lite" : "full";
+	const LITE_GAP = 100; // milliseconds between the frames of the film
+	function lower(to) {
+		tier = to;
+		document.documentElement.dataset.tier = to;
+	}
+	lower(tier);
+
+	/**
+	 * Draws `draw` while `element` is on screen, at the pace of the device's tier, and watches how long frames take:
+	 * a device that cannot keep up with "full" is given the film, and one that cannot keep up with the film a still.
+	 */
+	function animate(element, draw) {
+		let on = false;
+		let timer = 0;
+		let last = 0;
+		let gaps = [];
+		const tick = (time) => {
+			if (!on) return;
+			if (last) gaps.push(time - last);
+			last = time;
+			if (gaps.length >= 45 && !asked) {
+				const middle = gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 2)];
+				if (tier === "full" && middle > 30) lower("lite");
+				else if (tier === "lite" && middle > LITE_GAP * 2.5) lower("still");
+				gaps = [];
+			}
+			draw(time);
+			if (tier === "still") on = false;
+			else if (tier === "lite") timer = setTimeout(() => requestAnimationFrame(tick), LITE_GAP - 16);
+			else requestAnimationFrame(tick);
+		};
+		new IntersectionObserver(([entry]) => {
+			if (entry.isIntersecting && !on && tier !== "still") {
+				on = true;
+				last = 0;
+				gaps = [];
+				requestAnimationFrame(tick);
+			} else if (!entry.isIntersecting) {
+				on = false;
+				clearTimeout(timer);
+			}
+		}).observe(element);
+	}
+
+	/**
+	 * A picture painted by the graphics card: a canvas and the shader that fills it, or null where there is no WebGL
+	 * (or only a slow imitation of it), in which case the picture is drawn the plain way instead. WebGL 1, with no
+	 * extensions: what every browser that has WebGL at all has.
+	 */
+	function shaded(width, height, fragment, names) {
+		const made = document.createElement("canvas");
+		made.width = width;
+		made.height = height;
+		const options = {
+			alpha: true,
+			premultipliedAlpha: true,
+			antialias: false,
+			depth: false,
+			stencil: false,
+			powerPreference: "low-power",
+			failIfMajorPerformanceCaveat: !/[?&]gl=any\b/.test(location.search),
+		};
+		let gl = null;
+		try {
+			gl = made.getContext("webgl", options) || made.getContext("experimental-webgl", options);
+		} catch (error) {
+			gl = null;
+		}
+		if (!gl) return null;
+		const compiled = (kind, source) => {
+			const shader = gl.createShader(kind);
+			gl.shaderSource(shader, source);
+			gl.compileShader(shader);
+			return gl.getShaderParameter(shader, gl.COMPILE_STATUS) ? shader : null;
+		};
+		const precise = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT);
+		const corners = compiled(gl.VERTEX_SHADER, "attribute vec2 corner;void main(){gl_Position=vec4(corner,0.,1.);}");
+		const paint = compiled(
+			gl.FRAGMENT_SHADER,
+			`precision ${precise && precise.precision > 0 ? "highp" : "mediump"} float;\n${NOISE}\n${fragment}`,
+		);
+		if (!corners || !paint) return null;
+		const program = gl.createProgram();
+		gl.attachShader(program, corners);
+		gl.attachShader(program, paint);
+		gl.linkProgram(program);
+		if (!gl.getProgramParameter(program, gl.LINK_STATUS)) return null;
+		gl.useProgram(program);
+		// one triangle that covers the whole picture
+		gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+		gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+		const corner = gl.getAttribLocation(program, "corner");
+		gl.enableVertexAttribArray(corner);
+		gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0);
+		const at = {};
+		for (const name of names) at[name] = gl.getUniformLocation(program, name);
+		const picture = { canvas: made, gl, at, lost: false };
+		// a graphics card can be taken away (another tab, a driver): the plain way of drawing takes over
+		made.addEventListener("webglcontextlost", (event) => {
+			event.preventDefault();
+			picture.lost = true;
+		});
+		picture.size = (w, h) => {
+			made.width = w;
+			made.height = h;
+			gl.viewport(0, 0, w, h);
+		};
+		picture.paint = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
+		gl.viewport(0, 0, width, height);
+		return picture;
+	}
+
+	// Smooth noise and noise laid over itself at finer scales, for both shaders.
+	const NOISE = `
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
+float billow(vec2 p){float s=0.,w=.5;for(int i=0;i<4;i++){s+=w*noise(p);p=p*2.03+vec2(11.7,5.3);w*=.5;}return s/.9375;}`;
+
+	// The nebulae: billowing gas bent into wisps, thick where a nebula is and gone beyond it, with lanes of dust;
+	// warm where it is dense and sea-green where it thins. It churns slowly. And it is a fluid to the pointer: each
+	// place the pointer has just been pushes the gas outward and along with it, and once the pointer has gone the gas
+	// rushes back in, past where it was, before it comes to rest (uTrail: where, and how long ago; uPush: which way).
+	const GAS = `
+#define GRAIN 230.
+#define FLOOR .34
+#define GAIN 4.4
+#define CAP .2
+uniform vec2 uSize;uniform float uTime;uniform float uDot;uniform vec3 uNebula[7];uniform vec4 uTrail[8];uniform vec2 uPush[8];
+void main(){
+ vec2 p=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y)/uSize.y;
+ float body=0.;
+ for(int i=0;i<7;i++){vec2 d=p-uNebula[i].xy;body+=exp(-dot(d,d)/(uNebula[i].z*uNebula[i].z));}
+ body=min(body,1.);
+ if(body<.02){gl_FragColor=vec4(0.);return;}
+ vec2 q=p;float cleared=0.,rush=0.;
+ for(int i=0;i<8;i++){vec2 d=p-uTrail[i].xy;float age=uTrail[i].z;float g=exp(-dot(d,d)/(4200.*uDot*uDot))*(1.-age);
+  float f=exp(-3.*age)*cos(5.*age);q-=(d*1.5+uPush[i]*.03)*g*f;cleared+=g*max(f,0.);rush+=g*max(-f,0.);}
+ float t=uTime*.02;
+ vec2 u=q/(uDot*GRAIN);
+ vec2 bend=vec2(billow(u+vec2(1.7,9.2)+t),billow(u+vec2(8.3,2.8)-t));
+ float gas=billow(u+2.6*bend+vec2(t*.7,-t*.4));
+ float threads=1.-abs(2.*billow(u*2.1+3.1*bend.yx)-1.);
+ float dust=billow(u*1.4+20.+2.*bend.x);
+ float thick=max(0.,gas-FLOOR)*GAIN*(.55+.75*threads*threads)*pow(body,1.25)*clamp((dust-.3)*3.4,0.,1.);
+ thick=min(thick*(1.+2.2*rush),1.)*(1.-min(cleared*.9,.92));
+ float warm=clamp((gas-.42)*3.+(bend.x-.5)*1.4,0.,1.);
+ vec3 tint=mix(vec3(.38,.69,.73),vec3(.91,.66,.41),warm)+vec3(.09,.2,.3)*thick*thick*warm;
+ float a=min(CAP,thick*.3);
+ gl_FragColor=vec4(tint*a,a);
+}`;
+
+	// The star: a ball of gas whose surface boils (cells of hotter and cooler gas that drift and change), darker
+	// and redder toward its edge, with a soft light close around it.
+	const STAR = `
+uniform vec2 uSize;uniform float uTime;
+void main(){
+ vec2 s=(gl_FragCoord.xy/uSize-.5)*2./.42;
+ float r=length(s);
+ float glow=.3*exp(-(max(r,1.)-1.)*3.2)*smoothstep(2.38,1.7,r);
+ vec3 lit=vec3(1.,.72,.42)*glow;
+ if(r>1.01){gl_FragColor=vec4(lit,glow);return;}
+ float z=sqrt(max(0.,1.-r*r));
+ vec2 w=s*(1.+.45*(1.-z));
+ float t=uTime;
+ float a=billow(w*3.2+vec2(t*.09,t*.04));
+ float b=billow(w*6.5-vec2(t*.06,-t*.08)+a*1.5);
+ float cells=1.-abs(2.*billow(w*9.+b*2.+vec2(0.,t*.05))-1.);
+ float heat=.5*a+.5*b+.12*(cells-.5);
+ vec3 c=mix(vec3(.86,.42,.1),vec3(1.,.7,.28),smoothstep(.3,.62,heat));
+ c=mix(c,vec3(1.,.86,.52),smoothstep(.58,.9,heat));
+ c*=mix(.48,1.,pow(z,.55));
+ float edge=smoothstep(1.01,.97,r);
+ gl_FragColor=vec4(mix(lit,c,edge),mix(glow,1.,edge));
+}`;
+
 	/* ───────── The sky: nebulae with stars inside, where a constellation draws itself now and then or under the pointer ───────── */
 	const canvas = $("#sky");
 	if (canvas && canvas.getContext) {
@@ -349,15 +662,12 @@
 		let clouds = null;
 		let sprites = {};
 		let streaks = [];
-		// gas the pointer has pushed aside, drifting off and thinning
-		let puffs = [];
-		let smoke = {};
-		// each nebula is put together here before it is drawn, so that the pointer's path can be cut out of it
-		const SCRATCH = 256;
-		const VEIL = 96;
-		const scratch = document.createElement("canvas");
-		scratch.width = scratch.height = SCRATCH;
-		const mixing = scratch.getContext("2d");
+		// the gas, where the graphics card paints it, and where the pointer has lately been in it
+		let gas = null;
+		let lobes = new Float32Array(21);
+		const trail = [];
+		const spots = new Float32Array(32);
+		const pushes = new Float32Array(16);
 		let nextStreak = 2;
 		let nextFigure = 1.2;
 		let drift = 0;
@@ -480,33 +790,21 @@
 			const g = clouds.getContext("2d");
 			g.scale(ratio, ratio);
 			g.globalCompositeOperation = "lighter";
-			for (const nebula of nebulae) {
-				nebula.sheets = [cloud(nebula, 0), cloud(nebula, 1)];
-				// where its gas is: all of it, until the pointer goes through
-				nebula.veil = document.createElement("canvas");
-				nebula.veil.width = nebula.veil.height = VEIL;
-				nebula.cut = nebula.veil.getContext("2d");
-				nebula.cut.fillStyle = "#fff";
-				nebula.cut.fillRect(0, 0, VEIL, VEIL);
+			gas = gas || shaded(2, 2, GAS, ["uSize", "uTime", "uDot", "uNebula", "uTrail", "uPush"]);
+			if (gas) {
+				// the gas is soft, so half the screen's dots are plenty for it
+				const across = Math.min(960, Math.max(2, Math.round(width * 0.5)));
+				gas.size(across, Math.max(2, Math.round((height * across) / width)));
+				lobes = new Float32Array(21).fill(-9);
+				nebulae
+					.slice(0, 7)
+					.forEach((nebula, index) => lobes.set([nebula.x / height, nebula.y / height, (nebula.reach / height) * 0.9], index * 3));
+				for (let i = nebulae.length; i < 7; i++) lobes[i * 3 + 2] = 0.001;
+				trail.length = 0;
+			} else {
+				// no graphics card to paint with: the gas is painted once as two sheets, which are moved
+				for (const nebula of nebulae) nebula.sheets = [cloud(nebula, 0), cloud(nebula, 1)];
 			}
-			// a puff of pushed gas, in each of the gas's two colours
-			smoke = {};
-			for (const [name, tint] of [
-				["warm", "232, 176, 118"],
-				["cool", "118, 186, 194"],
-			]) {
-				const made = document.createElement("canvas");
-				made.width = made.height = 64;
-				const paint = made.getContext("2d");
-				const soft = paint.createRadialGradient(32, 32, 0, 32, 32, 32);
-				soft.addColorStop(0, `rgba(${tint}, 0.55)`);
-				soft.addColorStop(0.5, `rgba(${tint}, 0.2)`);
-				soft.addColorStop(1, `rgba(${tint}, 0)`);
-				paint.fillStyle = soft;
-				paint.fillRect(0, 0, 64, 64);
-				smoke[name] = made;
-			}
-			puffs = [];
 			far(g, scale, narrow);
 		}
 
@@ -674,105 +972,57 @@
 			context.globalCompositeOperation = "lighter";
 			context.imageSmoothingQuality = "high";
 
-			// the gas moves: two sheets of it turn, swell and drift against each other, one brightening as the other dims.
-			// And the pointer goes through it as a thing goes through smoke: the gas is cleared from its path and
-			// closes in again behind it, and what was in the way is pushed off to either side, where it drifts and thins.
-			const going = pointer.on && pointer.seen;
+			const going = tier === "full" && pointer.on && pointer.seen;
 			const moveX = going ? pointer.x - pointer.lastX : 0;
 			const moveY = going ? pointer.y - pointer.lastY : 0;
-			const moved = Math.hypot(moveX, moveY);
 			pointer.lastX = pointer.x;
 			pointer.lastY = pointer.y;
 			pointer.seen = pointer.on;
-			for (const nebula of nebulae) {
-				const span = nebula.sheets[0].span;
-				const left = nebula.x - span / 2;
-				const top = nebula.y - span / 2;
-				const cut = nebula.cut;
-				// the gas closes in again
-				cut.globalCompositeOperation = "source-over";
-				cut.fillStyle = `rgba(255, 255, 255, ${Math.min(1, step * 1.1)})`;
-				cut.fillRect(0, 0, VEIL, VEIL);
-				const within = pointer.on && Math.abs(pointer.x - nebula.x) < span / 2 && Math.abs(pointer.y - nebula.y) < span / 2;
-				if (within && moved > 0.5 && moved < 400) {
-					cut.globalCompositeOperation = "destination-out";
-					const hops = Math.max(1, Math.ceil(moved / 10));
-					const reach = (52 / span) * VEIL;
-					for (let hop = 0; hop < hops; hop++) {
-						const cx = ((pointer.x - (moveX * hop) / hops - left) / span) * VEIL;
-						const cy = ((pointer.y - (moveY * hop) / hops - top) / span) * VEIL;
-						const hole = cut.createRadialGradient(cx, cy, 0, cx, cy, reach);
-						hole.addColorStop(0, "rgba(0, 0, 0, 0.55)");
-						hole.addColorStop(0.5, "rgba(0, 0, 0, 0.3)");
-						hole.addColorStop(1, "rgba(0, 0, 0, 0)");
-						cut.fillStyle = hole;
-						cut.fillRect(cx - reach, cy - reach, reach * 2, reach * 2);
-					}
-					// what was in the way goes off to either side, carried a little along with the pointer
-					nebula.owed += moved;
-					const acrossX = -moveY / moved;
-					const acrossY = moveX / moved;
-					const speed = moved / Math.max(step, 0.008);
-					while (nebula.owed > 7 && puffs.length < 260) {
-						nebula.owed -= 7;
-						const side = puffs.length % 2 ? 1 : -1;
-						const off = 6 + Math.random() * 20;
-						const fling = (30 + Math.random() * 70 + speed * 0.06) * side;
-						puffs.push({
-							x: pointer.x + acrossX * off * side,
-							y: pointer.y + acrossY * off * side,
-							vx: (moveX / moved) * speed * 0.16 + acrossX * fling,
-							vy: (moveY / moved) * speed * 0.16 + acrossY * fling,
-							born: t,
-							life: 1 + Math.random() * 1.1,
-							size: 9 + Math.random() * 13,
-							kind: Math.random() < 0.5 ? "warm" : "cool",
-						});
+			if (gas && !gas.lost) {
+				// where the pointer has lately been: each place pushes the gas out, and lets it rush back when it has gone
+				for (const spot of trail) spot.age += step / 1.7;
+				while (trail.length && trail[0].age >= 1) trail.shift();
+				const moved = Math.hypot(moveX, moveY);
+				const head = trail[trail.length - 1];
+				if (moved > 0.5 && moved < 400 && (!head || Math.hypot(pointer.x - head.x, pointer.y - head.y) > 24)) {
+					if (trail.length === 8) trail.shift();
+					trail.push({ x: pointer.x, y: pointer.y, vx: moveX / moved, vy: moveY / moved, age: 0 });
+				}
+				spots.fill(0);
+				pushes.fill(0);
+				for (let i = 0; i < 8; i++) {
+					const spot = trail[i];
+					spots.set(spot ? [spot.x / height, spot.y / height, spot.age, 1] : [-9, -9, 1, 0], i * 4);
+					if (spot) pushes.set([spot.vx, spot.vy], i * 2);
+				}
+				const { gl, at } = gas;
+				gl.uniform2f(at.uSize, gas.canvas.width, gas.canvas.height);
+				gl.uniform1f(at.uTime, t % 3000);
+				// one screen dot, in the shader's unit (the height of the picture)
+				gl.uniform1f(at.uDot, 1 / height);
+				gl.uniform3fv(at.uNebula, lobes);
+				gl.uniform4fv(at.uTrail, spots);
+				gl.uniform2fv(at.uPush, pushes);
+				gas.paint();
+				context.drawImage(gas.canvas, 0, 0, width, height);
+			} else {
+				// the plain way: two sheets of gas turn, swell and drift against each other, one brightening as the other dims
+				for (const nebula of nebulae) {
+					if (!nebula.sheets) nebula.sheets = [cloud(nebula, 0), cloud(nebula, 1)];
+					for (const [index, sheet] of nebula.sheets.entries()) {
+						const way = index ? -1 : 1;
+						const slow = t * 0.045 + nebula.breath;
+						const size = sheet.span * (1 + 0.07 * Math.sin(slow * 1.3 + index * 2));
+						context.save();
+						context.translate(nebula.x + way * 14 * Math.sin(slow * 0.9), nebula.y + way * 9 * Math.cos(slow * 0.7));
+						context.rotate(way * 0.16 * Math.sin(slow * 0.6 + index));
+						context.globalAlpha = 0.55 + 0.4 * Math.sin(slow * 1.7 + index * Math.PI);
+						context.drawImage(sheet.picture, -size / 2, -size / 2, size, size);
+						context.restore();
 					}
 				}
-
-				mixing.setTransform(1, 0, 0, 1, 0, 0);
-				mixing.globalCompositeOperation = "source-over";
-				mixing.globalAlpha = 1;
-				mixing.clearRect(0, 0, SCRATCH, SCRATCH);
-				mixing.globalCompositeOperation = "lighter";
-				const fit = SCRATCH / span;
-				for (const [index, sheet] of nebula.sheets.entries()) {
-					const way = index ? -1 : 1;
-					const slow = t * 0.045 + nebula.breath;
-					const size = sheet.span * (1 + 0.07 * Math.sin(slow * 1.3 + index * 2)) * fit;
-					mixing.save();
-					mixing.translate(SCRATCH / 2 + way * 14 * Math.sin(slow * 0.9) * fit, SCRATCH / 2 + way * 9 * Math.cos(slow * 0.7) * fit);
-					mixing.rotate(way * 0.16 * Math.sin(slow * 0.6 + index));
-					mixing.globalAlpha = 0.55 + 0.4 * Math.sin(slow * 1.7 + index * Math.PI);
-					mixing.drawImage(sheet.picture, -size / 2, -size / 2, size, size);
-					mixing.restore();
-				}
-				// ...less what the pointer has cleared
-				mixing.globalCompositeOperation = "destination-in";
-				mixing.globalAlpha = 1;
-				mixing.drawImage(nebula.veil, 0, 0, SCRATCH, SCRATCH);
-				context.drawImage(scratch, left, top, span, span);
+				context.globalAlpha = 1;
 			}
-			puffs = puffs.filter((puff) => t - puff.born < puff.life);
-			for (const puff of puffs) {
-				const age = (t - puff.born) / puff.life;
-				puff.x += puff.vx * step;
-				puff.y += puff.vy * step;
-				// it slows as smoke does
-				puff.vx *= 1 - Math.min(1, 2.4 * step);
-				puff.vy *= 1 - Math.min(1, 2.4 * step);
-				const reach = puff.size * (1 + 2.4 * age);
-				context.globalAlpha = 0.17 * Math.min(1, age * 9) * (1 - age) ** 1.6;
-				// drawn out along the way it is going, as smoke streams
-				context.save();
-				context.translate(puff.x, puff.y);
-				context.rotate(Math.atan2(puff.vy, puff.vx));
-				context.scale(2.6 - 1.2 * age, 0.62 + 0.5 * age);
-				context.drawImage(smoke[puff.kind], -reach, -reach, reach * 2, reach * 2);
-				context.restore();
-			}
-			context.globalAlpha = 1;
 
 			// far stars drift sideways, the near ones faster, and fall behind as the page scrolls
 			drift += step * 4;
@@ -796,7 +1046,7 @@
 
 			// a constellation begins in the nebula under the pointer, or in one at random when its time comes
 			const resting = nebulae.filter((nebula) => !stage(nebula, t));
-			if (pointer.on) {
+			if (pointer.on && tier === "full") {
 				const under = resting.find((nebula) => (nebula.x - pointer.x) ** 2 + (nebula.y - pointer.y) ** 2 < nebula.reach ** 2);
 				if (under) under.began = t;
 			}
@@ -838,16 +1088,6 @@
 			}
 		}
 
-		let running = false;
-		const frame = (time) => {
-			draw(time);
-			if (running) requestAnimationFrame(frame);
-		};
-		const start = () => {
-			if (running || reduced) return;
-			running = true;
-			requestAnimationFrame(frame);
-		};
 		const hero = canvas.parentElement;
 		hero.addEventListener("pointermove", (event) => {
 			const box = canvas.getBoundingClientRect();
@@ -858,10 +1098,7 @@
 		hero.addEventListener("pointerleave", () => {
 			pointer.on = false;
 		});
-		new IntersectionObserver(([entry]) => {
-			if (entry.isIntersecting) start();
-			else running = false;
-		}).observe(canvas);
+		animate(canvas, draw);
 		let pending = 0;
 		let builtFor = 0;
 		addEventListener("resize", () => {
@@ -894,6 +1131,7 @@
 		let ratio = 1;
 		let radius = 20;
 		let surface = null;
+		let fire = null;
 
 		let seed = 11;
 		const random = () => {
@@ -978,6 +1216,16 @@
 		function star(t) {
 			const x = width / 2;
 			const y = height / 2;
+			fire = fire || shaded(192, 192, STAR, ["uSize", "uTime"]);
+			if (fire && !fire.lost) {
+				// painted by the graphics card: the star fills 0.42 of the picture's half-width, the rest is its light
+				fire.gl.uniform2f(fire.at.uSize, 192, 192);
+				fire.gl.uniform1f(fire.at.uTime, t % 3000);
+				fire.paint();
+				const reach = radius / 0.42;
+				context.drawImage(fire.canvas, x - reach, y - reach, reach * 2, reach * 2);
+				return;
+			}
 			// the light around it: close in, and gone within a radius or so
 			const glow = context.createRadialGradient(x, y, radius * 0.9, x, y, radius * 2.3);
 			glow.addColorStop(0, "rgba(255, 190, 110, 0.3)");
@@ -1113,18 +1361,7 @@
 			for (const body of MOONS) if (where(body, t).near) moon(body, t);
 		}
 
-		let turning = false;
-		const frame = (time) => {
-			draw(time);
-			if (turning) requestAnimationFrame(frame);
-		};
-		new IntersectionObserver(([entry]) => {
-			const seen = entry.isIntersecting && !reduced;
-			if (seen && !turning) {
-				turning = true;
-				requestAnimationFrame(frame);
-			} else if (!seen) turning = false;
-		}).observe(system);
+		animate(system, draw);
 		let settled = 0;
 		addEventListener("resize", () => {
 			clearTimeout(settled);
