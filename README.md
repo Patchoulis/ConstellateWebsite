@@ -75,7 +75,7 @@ frames come slowly:
 Within the full tier there are three steps of `power` (2, 1, 0: how many of the screen's dots the gas is painted
 with), set from the device's cores and memory and lowered before the tier is. `?power=0`, `1` or `2` chooses one.
 
-The gas and the star are painted with WebGL 1 (no extensions) where the browser has it on a real graphics card,
+The gas is painted with WebGL 1 (no extensions) where the browser has it on a real graphics card,
 and on a plain canvas where it has not. To look at one tier, add `?sky=full`, `?sky=lite` or `?sky=still` to the
 address; `?gl=any` accepts a software imitation of a graphics card, for testing.
 

@@ -1855,9 +1855,6 @@ html[data-tier="still"] #sky {
 	width: 100%;
 	height: 100%;
 }
-.system canvas.system-star {
-	inset: auto;
-}
 html[data-tier="still"] #gas {
 	animation: adrift 80s ease-in-out infinite alternate;
 	transform-origin: 50% 30%;

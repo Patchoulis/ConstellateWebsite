@@ -5,6 +5,18 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-11-28
+
+### Changed
+
+- The star with the sunspots is back, for everyone, and it turns as one ball: both layers of its spots cross it
+  the same way, so it no longer looks hollow. It gives off light too: a wider glow, a lit rim, a white-hot middle,
+  and the whole of it burning brighter now and then.
+
+### Removed
+
+- The other way of painting the star, which had taken its place on devices with a graphics card.
+
 ## [0.1.9] - 2026-11-28
 
 ### Fixed
@@ -170,7 +182,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.9...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.10...HEAD
+[0.1.10]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.10
 [0.1.9]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.9
 [0.1.8]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.8
 [0.1.7]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.7

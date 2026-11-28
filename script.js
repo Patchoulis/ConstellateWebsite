@@ -669,49 +669,6 @@ void main(){
  gl_FragColor=vec4(tint*a,a);
 }`;
 
-	// The star: a ball of gas that gives off light. Its surface boils (cells of hotter and cooler gas that drift,
-	// change and flicker), white where it is hottest, and now and then all of it burns brighter for a while; darker
-	// and redder toward its edge, with a soft light close around it.
-	const STAR = `
-uniform vec2 uSize;uniform float uTime;
-void main(){
- vec2 s=(gl_FragCoord.xy/uSize-.5)*2./.42;
- float r=length(s);
- float t=uTime;
- // now and then the whole star burns brighter for a while, never twice the same
- float swell=smoothstep(.42,.86,.62*noise(vec2(t*.21,1.3))+.38*noise(vec2(t*.83,7.1)));
- float breath=.5+.5*sin(t*1.7)*sin(t*.61);
- float power=1.+.55*swell+.08*breath;
- // its light: a tight bright rim of it, and a wider glow that reaches further when the star swells
- float beyond=max(r,1.)-1.;
- float glow=(.5*exp(-beyond*13.)+(.3+.26*swell)*exp(-beyond*(3.3-1.*swell)))*smoothstep(2.38,1.6,r);
- vec3 lit=mix(vec3(1.,.66,.34),vec3(1.,.9,.68),exp(-beyond*9.))*glow*power;
- if(r>1.01){gl_FragColor=vec4(lit,min(1.,glow*power));return;}
- float z=sqrt(max(0.,1.-r*r));
- // the place on the ball that is seen here, as the ball turns: only its near side is ever looked up, and all of
- // the pattern is laid on that one skin and turns with it
- float turn=t*.09;
- vec3 P=vec3(s.x*cos(turn)+z*sin(turn),s.y,z*cos(turn)-s.x*sin(turn));
- vec2 w=P.xy+P.z*vec2(.83,.57);
- // the pattern itself changes slowly where it is, which is the boiling
- vec2 churn=vec2(t*.021,t*.034);
- float a=billow(w*3.4+churn);
- float b=billow(w*7.+a*1.5+churn*1.7);
- float cells=1.-abs(2.*billow(w*10.+b*2.+churn*2.3)-1.);
- // each cell flickers a little in its own time
- float flicker=.5+.5*sin(t*2.6+a*31.+b*17.);
- float heat=.5*a+.5*b+.12*(cells-.5)+.05*flicker+.1*swell;
- vec3 c=mix(vec3(.95,.46,.1),vec3(1.,.74,.3),smoothstep(.28,.6,heat));
- c=mix(c,vec3(1.,.93,.66),smoothstep(.56,.84,heat));
- // the hottest of it is white, and whiter when the star swells
- c+=vec3(1.,.9,.7)*pow(max(heat,0.),3.)*(.5+.9*swell);
- c*=mix(.7,1.,pow(z,.6))*power;
- // light spills over its own edge
- c+=vec3(1.,.7,.36)*.3*pow(1.-z,2.5)*power;
- float edge=smoothstep(1.01,.97,r);
- gl_FragColor=vec4(mix(lit,min(c,vec3(1.)),edge),mix(min(1.,glow*power),1.,edge));
-}`;
-
 	/* ───────── The sky: nebulae with stars inside, where a constellation draws itself now and then or under the pointer ───────── */
 	const canvas = $("#sky");
 	if (canvas && canvas.getContext) {
@@ -1281,7 +1238,7 @@ void main(){
 	/* ───────── A star and its two small moons, at the end of the page ───────── */
 	const system = $("#system");
 	if (system && system.getContext) {
-		let context = system.getContext("2d");
+		const context = system.getContext("2d");
 		// distance from the star (in the star's radii), size (the same), a turn in seconds, where it starts, and how
 		// its orbit lies: how flat it looks from here, and how far it leans
 		const MOONS = [
@@ -1293,10 +1250,6 @@ void main(){
 		let ratio = 1;
 		let radius = 20;
 		let surface = null;
-		let fire = null;
-		// the moons on the near side of their orbits are drawn on a layer in front of the painted star
-		let front = null;
-		let nearer = null;
 
 		let seed = 11;
 		const random = () => {
@@ -1376,79 +1329,59 @@ void main(){
 				}
 			}
 			for (const body of MOONS) body.ground = rock(body === MOONS[0] ? 128 : 112);
-
-			// the painted star and the front layer, laid over the first canvas
-			if (!fire) {
-				fire = shaded(192, 192, STAR, ["uSize", "uTime"]);
-				if (fire) {
-					front = document.createElement("canvas");
-					nearer = front.getContext("2d");
-					for (const layer of [fire.canvas, front]) {
-						layer.setAttribute("aria-hidden", "true");
-						system.parentElement.append(layer);
-					}
-					fire.canvas.className = "system-star";
-				}
-			}
-			if (fire) {
-				const reach = radius / 0.42;
-				const dots = Math.max(96, Math.min(384, Math.round(reach * 2 * ratio)));
-				fire.size(dots, dots);
-				Object.assign(fire.canvas.style, {
-					left: `${width / 2 - reach}px`,
-					top: `${height / 2 - reach}px`,
-					width: `${reach * 2}px`,
-					height: `${reach * 2}px`,
-				});
-				front.width = system.width;
-				front.height = system.height;
-			}
 		}
 
 		function star(t) {
 			const x = width / 2;
 			const y = height / 2;
-			if (fire && !fire.lost) {
-				// painted by the graphics card, on its own layer: the star fills 0.42 of the picture's half-width, the
-				// rest is its light
-				fire.ready();
-				fire.gl.uniform2f(fire.at.uSize, fire.canvas.width, fire.canvas.height);
-				fire.gl.uniform1f(fire.at.uTime, t % 3000);
-				fire.paint();
-				return;
-			}
-			// the light around it: close in, and gone within a radius or so
-			const glow = context.createRadialGradient(x, y, radius * 0.9, x, y, radius * 2.3);
-			glow.addColorStop(0, "rgba(255, 190, 110, 0.3)");
-			glow.addColorStop(0.3, "rgba(255, 170, 90, 0.09)");
+			// now and then the whole star burns brighter for a while, never twice the same; and it never quite holds still
+			const tide = (0.5 + 0.5 * Math.sin(t * 0.37)) * (0.5 + 0.5 * Math.sin(t * 0.13 + 1.7)) + 0.25 * (0.5 + 0.5 * Math.sin(t * 0.71 + 4));
+			const swell = Math.min(1, Math.max(0, (tide - 0.35) / 0.55)) ** 2;
+			const shimmer = 0.5 + 0.5 * Math.sin(t * 2.3) * Math.sin(t * 0.9);
+			const power = 1 + 0.5 * swell + 0.06 * shimmer;
+
+			// its light: a wide glow that reaches further when the star swells, and a tighter, brighter one at its edge
+			context.globalCompositeOperation = "lighter";
+			const reach = radius * (2.5 + 0.9 * swell);
+			const glow = context.createRadialGradient(x, y, radius * 0.9, x, y, reach);
+			glow.addColorStop(0, `rgba(255, 190, 110, ${0.34 * power})`);
+			glow.addColorStop(0.3, `rgba(255, 170, 90, ${0.11 * power})`);
 			glow.addColorStop(1, "rgba(255, 170, 90, 0)");
 			context.fillStyle = glow;
 			context.beginPath();
-			context.arc(x, y, radius * 2.3, 0, 6.283);
+			context.arc(x, y, reach, 0, 6.283);
 			context.fill();
+			const rim = context.createRadialGradient(x, y, radius * 0.92, x, y, radius * 1.3);
+			rim.addColorStop(0, `rgba(255, 226, 170, ${0.5 * power})`);
+			rim.addColorStop(1, "rgba(255, 200, 120, 0)");
+			context.fillStyle = rim;
+			context.beginPath();
+			context.arc(x, y, radius * 1.3, 0, 6.283);
+			context.fill();
+			context.globalCompositeOperation = "source-over";
 
 			// the disc: brightest in the middle, darker and redder toward its edge
 			const disc = context.createRadialGradient(x, y, 0, x, y, radius);
-			disc.addColorStop(0, "#ffe6a6");
+			disc.addColorStop(0, "#ffecb8");
 			disc.addColorStop(0.45, "#ffd27a");
 			disc.addColorStop(0.8, "#f79f3c");
-			disc.addColorStop(0.96, "#c9651a");
-			disc.addColorStop(1, "#a34f10");
+			disc.addColorStop(0.96, "#cf6c1c");
+			disc.addColorStop(1, "#ad5612");
 			context.fillStyle = disc;
 			context.beginPath();
 			context.arc(x, y, radius, 0, 6.283);
 			context.fill();
 
-			// its surface boils: two sheets of hotter and cooler cells slide over each other, the same way at different
-			// speeds, so the pattern is never the same twice and neither sheet seems to be the far side of the star
+			// its sunspots: two sheets of hotter and cooler cells that cross the star the same way, one a little faster
+			// than the other, so the star turns as one ball and its pattern is never the same twice
 			context.save();
 			context.beginPath();
 			context.arc(x, y, radius, 0, 6.283);
 			context.clip();
 			const side = radius * 3.2;
 			for (const [pace, rise, alpha, turn] of [
-				[0.11, 0.05, 0.55, 0],
-				[0.07, 0.085, 0.42, 1.9],
+				[0.11, 0.022, 0.55, 0],
+				[0.078, 0.034, 0.42, 1.9],
 			]) {
 				const slideX = (((t * pace * side) % side) + side) % side;
 				const slideY = (((t * rise * side) % side) + side) % side;
@@ -1460,10 +1393,20 @@ void main(){
 				}
 			}
 			context.globalAlpha = 1;
-			const limb = context.createRadialGradient(x, y, radius * 0.5, x, y, radius);
+			// it gives off light of its own: white-hot toward the middle, more so when it swells
+			context.globalCompositeOperation = "lighter";
+			const heat = context.createRadialGradient(x, y, 0, x, y, radius);
+			heat.addColorStop(0, `rgba(255, 244, 214, ${0.2 + 0.32 * swell + 0.05 * shimmer})`);
+			heat.addColorStop(0.6, `rgba(255, 214, 140, ${0.1 + 0.16 * swell})`);
+			heat.addColorStop(1, `rgba(255, 180, 90, ${0.06 + 0.1 * swell})`);
+			context.fillStyle = heat;
+			context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+			context.globalCompositeOperation = "source-over";
+			// ...and it is a ball: a little darker at its edge
+			const limb = context.createRadialGradient(x, y, radius * 0.55, x, y, radius);
 			limb.addColorStop(0, "rgba(120, 45, 0, 0)");
-			limb.addColorStop(0.85, "rgba(120, 45, 0, 0.3)");
-			limb.addColorStop(1, "rgba(90, 30, 0, 0.66)");
+			limb.addColorStop(0.85, "rgba(120, 45, 0, 0.2)");
+			limb.addColorStop(1, "rgba(90, 30, 0, 0.46)");
 			context.fillStyle = limb;
 			context.fillRect(x - radius, y - radius, radius * 2, radius * 2);
 			context.restore();
@@ -1549,15 +1492,8 @@ void main(){
 			// a moon on the far side of its orbit goes behind the star
 			for (const body of MOONS) if (!where(body, t).near) moon(body, t);
 			star(t);
-			// ...and one on the near side in front of it: on the front layer, where the star is a layer of its own
-			const behind = context;
-			if (nearer && fire && !fire.lost) {
-				nearer.setTransform(ratio, 0, 0, ratio, 0, 0);
-				nearer.clearRect(0, 0, width, height);
-				context = nearer;
-			}
+			// ...and one on the near side in front of it
 			for (const body of MOONS) if (where(body, t).near) moon(body, t);
-			context = behind;
 		}
 
 		animate(system, draw);
