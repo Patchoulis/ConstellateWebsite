@@ -5,6 +5,28 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.3] - 2026-11-28
+
+### Added
+
+- The pointer goes through a nebula as a thing goes through smoke: the gas clears from its path and closes in
+  again behind it, and what was in the way drifts off to either side.
+- A scrollbar that belongs to the page: thin and dark.
+
+### Changed
+
+- The whole page is about what Constellate lets you do: the section on what a run does is now six steps from a
+  conference to its trends, and how the app is built, and which services it calls, is no longer described.
+- The page answers faster. A download's panel lights up the moment the pointer is on it, the top bar no longer
+  blurs what moves behind it, and the script and the stylesheet are published minified.
+- Scrolling settles on a section only when it stops near one, instead of always being pulled to the next.
+- A constellation is gone a moment after it has been shown, rather than fading slowly.
+- The nebulae are fainter again.
+- The ground of the moons and the surface of the star are more even: finer grain, and craters that are part of the
+  rock rather than marks on it.
+- The browser tab shows the mark alone, with no tile behind it: white in a dark browser, dark in a light one.
+- The button that closes an enlarged screenshot is a small square in its corner.
+
 ## [0.1.2] - 2026-11-28
 
 ### Added
@@ -64,7 +86,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.3...HEAD
+[0.1.3]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.3
 [0.1.2]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.2
 [0.1.1]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.1
 [0.1.0]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.0

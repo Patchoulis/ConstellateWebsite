@@ -110,7 +110,18 @@ test("building: only what is published, with the newest release and what was bui
 		assert.equal(existsSync(path.join(out, "assets", "shots", "graph.jpg")), true);
 
 		// without --latest nothing is asked of anyone, and the pinned release is built
-		const offline = await build({ out, fetcher: () => assert.fail("the network was used") });
+		// made small: the script and the stylesheet are a good deal shorter than they are written, and still whole
+		const built = (name) => readFileSync(path.join(out, name), "utf8");
+		assert.equal(built("script.js").length < read("script.js").length * 0.7, true);
+		assert.equal(built("styles.css").length < read("styles.css").length * 0.85, true);
+		assert.equal(built("script.js").includes("Constellate-Setup-1.4.0.exe"), true);
+		assert.equal(built("index.html").includes("<!--"), false);
+		assert.equal(
+			built("index.html").includes("git clone https://github.com/Patchoulis/Constellate\ncd Constellate\nnpm run setup\nnpm run app"),
+			true,
+		);
+
+		const offline = await build({ out, minify: false, fetcher: () => assert.fail("the network was used") });
 		assert.equal(offline.constellate, pinned.version);
 		assert.equal(readFileSync(path.join(out, "index.html"), "utf8"), read("index.html"));
 	} finally {

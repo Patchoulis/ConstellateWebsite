@@ -317,6 +317,8 @@
 				for (const entry of entries) {
 					if (!entry.isIntersecting) continue;
 					entry.target.classList.add("in");
+					const arrived = entry.target;
+					setTimeout(() => (arrived.style.transitionDelay = ""), 900);
 					seen.unobserve(entry.target);
 				}
 			},
@@ -337,8 +339,8 @@
 		const TINTS = ["205, 222, 255", "255, 221, 165", "196, 232, 226", "255, 255, 255"];
 		const STAR_COLOURS = ["#ffffff", "#ffffff", "#e8eefc", "#ffe9b8", "#ffd76a"];
 		const DRAW = 0.55; // seconds a constellation takes to draw itself
-		const HOLD = 2.6; // ...stays
-		const FADE = 1.3; // ...and fades
+		const HOLD = 1.5; // ...stays
+		const FADE = 0.3; // ...and fades
 		let width = 0;
 		let height = 0;
 		let ratio = 1;
@@ -347,10 +349,19 @@
 		let clouds = null;
 		let sprites = {};
 		let streaks = [];
+		// gas the pointer has pushed aside, drifting off and thinning
+		let puffs = [];
+		let smoke = {};
+		// each nebula is put together here before it is drawn, so that the pointer's path can be cut out of it
+		const SCRATCH = 256;
+		const VEIL = 96;
+		const scratch = document.createElement("canvas");
+		scratch.width = scratch.height = SCRATCH;
+		const mixing = scratch.getContext("2d");
 		let nextStreak = 2;
 		let nextFigure = 1.2;
 		let drift = 0;
-		const pointer = { x: -9999, y: -9999, on: false };
+		const pointer = { x: -9999, y: -9999, on: false, lastX: 0, lastY: 0, seen: false };
 
 		// a small seeded generator, so the sky is the same on every visit
 		let seed = 20261128;
@@ -391,7 +402,7 @@
 			const box = canvas.getBoundingClientRect();
 			width = box.width;
 			height = box.height;
-			ratio = Math.min(devicePixelRatio || 1, 2);
+			ratio = Math.min(devicePixelRatio || 1, 1.5);
 			canvas.width = Math.round(width * ratio);
 			canvas.height = Math.round(height * ratio);
 			seed = 20261128;
@@ -447,9 +458,7 @@
 					path: figure(stars),
 					began: -99,
 					breath: random() * 6.28,
-					inside: false,
-					push: 0,
-					swirl: 0,
+					owed: 0,
 				});
 			}
 			for (let i = 0; i < Math.round((width * height) / 3000); i++) {
@@ -471,7 +480,33 @@
 			const g = clouds.getContext("2d");
 			g.scale(ratio, ratio);
 			g.globalCompositeOperation = "lighter";
-			for (const nebula of nebulae) nebula.sheets = [cloud(nebula, 0), cloud(nebula, 1)];
+			for (const nebula of nebulae) {
+				nebula.sheets = [cloud(nebula, 0), cloud(nebula, 1)];
+				// where its gas is: all of it, until the pointer goes through
+				nebula.veil = document.createElement("canvas");
+				nebula.veil.width = nebula.veil.height = VEIL;
+				nebula.cut = nebula.veil.getContext("2d");
+				nebula.cut.fillStyle = "#fff";
+				nebula.cut.fillRect(0, 0, VEIL, VEIL);
+			}
+			// a puff of pushed gas, in each of the gas's two colours
+			smoke = {};
+			for (const [name, tint] of [
+				["warm", "232, 176, 118"],
+				["cool", "118, 186, 194"],
+			]) {
+				const made = document.createElement("canvas");
+				made.width = made.height = 64;
+				const paint = made.getContext("2d");
+				const soft = paint.createRadialGradient(32, 32, 0, 32, 32, 32);
+				soft.addColorStop(0, `rgba(${tint}, 0.55)`);
+				soft.addColorStop(0.5, `rgba(${tint}, 0.2)`);
+				soft.addColorStop(1, `rgba(${tint}, 0)`);
+				paint.fillStyle = soft;
+				paint.fillRect(0, 0, 64, 64);
+				smoke[name] = made;
+			}
+			puffs = [];
 			far(g, scale, narrow);
 		}
 
@@ -554,7 +589,7 @@
 					image.data[at] = 96 + (232 - 96) * warm + (255 - 232) * core * warm;
 					image.data[at + 1] = 176 + (168 - 176) * warm + 60 * core;
 					image.data[at + 2] = 186 + (104 - 186) * warm + 90 * core;
-					image.data[at + 3] = 255 * Math.min(0.26, thick * 0.32);
+					image.data[at + 3] = 255 * Math.min(0.17, thick * 0.21);
 				}
 			}
 			paint.putImageData(image, 0, 0);
@@ -639,29 +674,103 @@
 			context.globalCompositeOperation = "lighter";
 			context.imageSmoothingQuality = "high";
 
-			// the gas moves: two sheets of it turn, swell and drift against each other, one brightening as the other dims
+			// the gas moves: two sheets of it turn, swell and drift against each other, one brightening as the other dims.
+			// And the pointer goes through it as a thing goes through smoke: the gas is cleared from its path and
+			// closes in again behind it, and what was in the way is pushed off to either side, where it drifts and thins.
+			const going = pointer.on && pointer.seen;
+			const moveX = going ? pointer.x - pointer.lastX : 0;
+			const moveY = going ? pointer.y - pointer.lastY : 0;
+			const moved = Math.hypot(moveX, moveY);
+			pointer.lastX = pointer.x;
+			pointer.lastY = pointer.y;
+			pointer.seen = pointer.on;
 			for (const nebula of nebulae) {
-				// ...and it is stirred when the pointer comes into a nebula, and again when it leaves: a push sets the
-				// gas swinging round, one way coming in and the other going out, and it settles like a thing on a spring
-				const inside = pointer.on && (nebula.x - pointer.x) ** 2 + (nebula.y - pointer.y) ** 2 < nebula.reach ** 2;
-				if (inside !== nebula.inside) {
-					nebula.inside = inside;
-					nebula.push += inside ? 1.7 : -1.7;
+				const span = nebula.sheets[0].span;
+				const left = nebula.x - span / 2;
+				const top = nebula.y - span / 2;
+				const cut = nebula.cut;
+				// the gas closes in again
+				cut.globalCompositeOperation = "source-over";
+				cut.fillStyle = `rgba(255, 255, 255, ${Math.min(1, step * 1.1)})`;
+				cut.fillRect(0, 0, VEIL, VEIL);
+				const within = pointer.on && Math.abs(pointer.x - nebula.x) < span / 2 && Math.abs(pointer.y - nebula.y) < span / 2;
+				if (within && moved > 0.5 && moved < 400) {
+					cut.globalCompositeOperation = "destination-out";
+					const hops = Math.max(1, Math.ceil(moved / 10));
+					const reach = (52 / span) * VEIL;
+					for (let hop = 0; hop < hops; hop++) {
+						const cx = ((pointer.x - (moveX * hop) / hops - left) / span) * VEIL;
+						const cy = ((pointer.y - (moveY * hop) / hops - top) / span) * VEIL;
+						const hole = cut.createRadialGradient(cx, cy, 0, cx, cy, reach);
+						hole.addColorStop(0, "rgba(0, 0, 0, 0.55)");
+						hole.addColorStop(0.5, "rgba(0, 0, 0, 0.3)");
+						hole.addColorStop(1, "rgba(0, 0, 0, 0)");
+						cut.fillStyle = hole;
+						cut.fillRect(cx - reach, cy - reach, reach * 2, reach * 2);
+					}
+					// what was in the way goes off to either side, carried a little along with the pointer
+					nebula.owed += moved;
+					const acrossX = -moveY / moved;
+					const acrossY = moveX / moved;
+					const speed = moved / Math.max(step, 0.008);
+					while (nebula.owed > 7 && puffs.length < 260) {
+						nebula.owed -= 7;
+						const side = puffs.length % 2 ? 1 : -1;
+						const off = 6 + Math.random() * 20;
+						const fling = (30 + Math.random() * 70 + speed * 0.06) * side;
+						puffs.push({
+							x: pointer.x + acrossX * off * side,
+							y: pointer.y + acrossY * off * side,
+							vx: (moveX / moved) * speed * 0.16 + acrossX * fling,
+							vy: (moveY / moved) * speed * 0.16 + acrossY * fling,
+							born: t,
+							life: 1 + Math.random() * 1.1,
+							size: 9 + Math.random() * 13,
+							kind: Math.random() < 0.5 ? "warm" : "cool",
+						});
+					}
 				}
-				nebula.push += (-7 * nebula.swirl - 1.9 * nebula.push) * step;
-				nebula.swirl += nebula.push * step;
-				const stirred = Math.min(1, Math.abs(nebula.swirl) * 2 + Math.abs(nebula.push) * 0.3);
+
+				mixing.setTransform(1, 0, 0, 1, 0, 0);
+				mixing.globalCompositeOperation = "source-over";
+				mixing.globalAlpha = 1;
+				mixing.clearRect(0, 0, SCRATCH, SCRATCH);
+				mixing.globalCompositeOperation = "lighter";
+				const fit = SCRATCH / span;
 				for (const [index, sheet] of nebula.sheets.entries()) {
 					const way = index ? -1 : 1;
 					const slow = t * 0.045 + nebula.breath;
-					const size = sheet.span * (1 + 0.07 * Math.sin(slow * 1.3 + index * 2)) * (1 + 0.12 * stirred);
-					context.save();
-					context.translate(nebula.x + way * 14 * Math.sin(slow * 0.9), nebula.y + way * 9 * Math.cos(slow * 0.7));
-					context.rotate(way * 0.16 * Math.sin(slow * 0.6 + index) + nebula.swirl * (index ? 0.7 : 1.2));
-					context.globalAlpha = Math.min(1, 0.55 + 0.4 * Math.sin(slow * 1.7 + index * Math.PI) + 0.4 * stirred);
-					context.drawImage(sheet.picture, -size / 2, -size / 2, size, size);
-					context.restore();
+					const size = sheet.span * (1 + 0.07 * Math.sin(slow * 1.3 + index * 2)) * fit;
+					mixing.save();
+					mixing.translate(SCRATCH / 2 + way * 14 * Math.sin(slow * 0.9) * fit, SCRATCH / 2 + way * 9 * Math.cos(slow * 0.7) * fit);
+					mixing.rotate(way * 0.16 * Math.sin(slow * 0.6 + index));
+					mixing.globalAlpha = 0.55 + 0.4 * Math.sin(slow * 1.7 + index * Math.PI);
+					mixing.drawImage(sheet.picture, -size / 2, -size / 2, size, size);
+					mixing.restore();
 				}
+				// ...less what the pointer has cleared
+				mixing.globalCompositeOperation = "destination-in";
+				mixing.globalAlpha = 1;
+				mixing.drawImage(nebula.veil, 0, 0, SCRATCH, SCRATCH);
+				context.drawImage(scratch, left, top, span, span);
+			}
+			puffs = puffs.filter((puff) => t - puff.born < puff.life);
+			for (const puff of puffs) {
+				const age = (t - puff.born) / puff.life;
+				puff.x += puff.vx * step;
+				puff.y += puff.vy * step;
+				// it slows as smoke does
+				puff.vx *= 1 - Math.min(1, 2.4 * step);
+				puff.vy *= 1 - Math.min(1, 2.4 * step);
+				const reach = puff.size * (1 + 2.4 * age);
+				context.globalAlpha = 0.17 * Math.min(1, age * 9) * (1 - age) ** 1.6;
+				// drawn out along the way it is going, as smoke streams
+				context.save();
+				context.translate(puff.x, puff.y);
+				context.rotate(Math.atan2(puff.vy, puff.vx));
+				context.scale(2.6 - 1.2 * age, 0.62 + 0.5 * age);
+				context.drawImage(smoke[puff.kind], -reach, -reach, reach * 2, reach * 2);
+				context.restore();
 			}
 			context.globalAlpha = 1;
 
@@ -699,11 +808,8 @@
 			for (const nebula of nebulae) {
 				const now = stage(nebula, t);
 				for (const star of nebula.stars) {
-					const dx = star.x - nebula.x;
-					const dy = star.y - nebula.y;
-					const turn = nebula.swirl * 1.3 * Math.max(0, 1 - Math.hypot(dx, dy) / (nebula.reach * 1.1));
-					star.sx = nebula.x + dx * Math.cos(turn) - dy * Math.sin(turn);
-					star.sy = nebula.y + dx * Math.sin(turn) + dy * Math.cos(turn);
+					star.sx = star.x;
+					star.sy = star.y;
 					const beat = 0.5 + 0.5 * Math.sin(t * star.pace + star.phase);
 					const reach = star.size * (3.2 + 1.6 * beat) * (now ? 1 + 0.25 * now.shown : 1);
 					context.globalAlpha = 0.45 + 0.5 * beat;
@@ -795,7 +901,7 @@
 			return seed / 4294967296;
 		};
 
-		/** The ground of a moon, painted once: grey rock, mottled lighter and darker, pitted with craters that have a bright rim. */
+		/** The ground of a moon, painted once: even grey rock, faintly mottled, with shallow craters that fade into it. */
 		function rock(tone) {
 			const SIDE = 96;
 			const made = document.createElement("canvas");
@@ -803,38 +909,28 @@
 			const g = made.getContext("2d");
 			g.fillStyle = `rgb(${tone}, ${tone - 4}, ${tone - 10})`;
 			g.fillRect(0, 0, SIDE, SIDE);
-			// uneven ground: patches of darker plain and lighter highland
-			for (let i = 0; i < 110; i++) {
-				const x = random() * SIDE;
-				const y = random() * SIDE;
-				const reach = 3 + random() * 14;
-				const shade = random() < 0.55 ? 22 + random() * 30 : 180 + random() * 60;
+			const soft = (x, y, reach, shade, strength) => {
 				const patch = g.createRadialGradient(x, y, 0, x, y, reach);
-				patch.addColorStop(0, `rgba(${shade}, ${shade - 3}, ${shade - 8}, 0.5)`);
+				patch.addColorStop(0, `rgba(${shade}, ${shade - 3}, ${shade - 8}, ${strength})`);
 				patch.addColorStop(1, `rgba(${shade}, ${shade - 3}, ${shade - 8}, 0)`);
 				g.fillStyle = patch;
 				g.fillRect(x - reach, y - reach, reach * 2, reach * 2);
+			};
+			// gently uneven ground
+			for (let i = 0; i < 120; i++) soft(random() * SIDE, random() * SIDE, 6 + random() * 12, random() < 0.5 ? tone - 46 : tone + 44, 0.2);
+			// fine grain, all over and all alike
+			for (let i = 0; i < 1500; i++) {
+				const shade = random() < 0.5 ? tone - 60 : tone + 60;
+				g.fillStyle = `rgba(${shade}, ${shade}, ${shade}, 0.1)`;
+				g.fillRect(random() * SIDE, random() * SIDE, 1.2, 1.2);
 			}
-			// grit
-			for (let i = 0; i < 2200; i++) {
-				const shade = random() < 0.5 ? 20 : 235;
-				g.fillStyle = `rgba(${shade}, ${shade}, ${shade}, ${0.12 + random() * 0.24})`;
-				g.fillRect(random() * SIDE, random() * SIDE, 1 + random(), 1 + random());
-			}
-			// craters: a dark floor, and a rim that catches the light on one side
-			for (let i = 0; i < 44; i++) {
+			// craters: a shallow dip, a shade darker in the middle and a shade lighter round it
+			for (let i = 0; i < 22; i++) {
 				const x = random() * SIDE;
 				const y = random() * SIDE;
-				const reach = 1.6 + random() * random() * 9;
-				g.fillStyle = "rgba(10, 9, 8, 0.72)";
-				g.beginPath();
-				g.arc(x, y, reach, 0, 6.283);
-				g.fill();
-				g.strokeStyle = "rgba(240, 234, 222, 0.7)";
-				g.lineWidth = Math.max(0.6, reach * 0.22);
-				g.beginPath();
-				g.arc(x, y, reach, 2.4, 5.2);
-				g.stroke();
+				const reach = 3 + random() * 8;
+				soft(x, y, reach * 1.5, tone + 40, 0.16);
+				soft(x, y, reach, tone - 70, 0.3);
 			}
 			return made;
 		}
@@ -854,10 +950,10 @@
 			surface = document.createElement("canvas");
 			surface.width = surface.height = side;
 			const g = surface.getContext("2d");
-			for (let i = 0; i < 520; i++) {
+			for (let i = 0; i < 1500; i++) {
 				const x = random() * side;
 				const y = random() * side;
-				const reach = 4 + random() * 13;
+				const reach = 3 + random() * 5.5;
 				const hot = random() < 0.55;
 				for (const [dx, dy] of [
 					[0, 0],
@@ -868,7 +964,7 @@
 				]) {
 					// drawn again past each edge, so the picture joins itself when it is slid round
 					const cell = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, reach);
-					cell.addColorStop(0, hot ? "rgba(255, 248, 220, 0.6)" : "rgba(140, 50, 0, 0.55)");
+					cell.addColorStop(0, hot ? "rgba(255, 244, 210, 0.42)" : "rgba(150, 62, 6, 0.38)");
 					cell.addColorStop(1, hot ? "rgba(255, 248, 220, 0)" : "rgba(140, 50, 0, 0)");
 					g.fillStyle = cell;
 					g.beginPath();

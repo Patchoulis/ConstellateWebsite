@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Constellate's mark for the browser's tab: the drawing alone, with nothing behind it. White where the browser
+       is dark, near-black where it is light, so that it can be seen on either.
+       The orbit paths are the "universe" icon of Tabler Icons (https://tabler.io/icons), MIT licence,
+       (c) 2020-2026 Paweł Kuna; the licence's text travels with them in mark.svg, beside this file. -->
+  <style>
+    g { stroke: #ffffff; }
+    .body { fill: #ffffff; }
+    @media (prefers-color-scheme: light) {
+      g { stroke: #111111; }
+      .body { fill: #111111; }
+    }
+  </style>
+  <g transform="translate(8 8) scale(10)" fill="none" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M7.027 11.477a5 5 0 1 0 5.496 -4.45a4.951 4.951 0 0 0 -3.088 .681"/>
+    <path d="M5.636 5.636a9 9 0 1 0 3.555 -2.188"/>
+    <path class="body" d="M17 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>
+    <path class="body" d="M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>
+    <path class="body" d="M8 16a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"/>
+  </g>
+</svg>
