@@ -412,7 +412,7 @@
 			const g = clouds.getContext("2d");
 			g.scale(ratio, ratio);
 			g.globalCompositeOperation = "lighter";
-			for (const nebula of nebulae) cloud(g, nebula);
+			for (const nebula of nebulae) nebula.sheets = [cloud(nebula, 0), cloud(nebula, 1)];
 			far(g, scale, narrow);
 		}
 
@@ -445,11 +445,11 @@
 		}
 
 		/**
-		 * A nebula's gas, painted small and stretched smooth: billowing noise, bent by more noise so that it runs in
+		 * One sheet of a nebula's gas, painted small and stretched smooth when it is drawn: billowing noise, bent by more noise so that it runs in
 		 * wisps and filaments, thick where the nebula's lobes are and gone beyond them, with dark lanes of dust
 		 * across it. Warm where it is dense, sea-green where it thins: the colours of a real one, and none of them purple.
 		 */
-		function cloud(g, nebula) {
+		function cloud(nebula, sheet) {
 			const SIZE = 150;
 			const span = nebula.reach * 3.6;
 			const left = nebula.x - span / 2;
@@ -458,7 +458,8 @@
 			small.width = small.height = SIZE;
 			const paint = small.getContext("2d");
 			const image = paint.createImageData(SIZE, SIZE);
-			const shift = nebula.breath * 9;
+			// the second sheet is other gas in the same place
+			const shift = nebula.breath * 9 + sheet * 17.3;
 			for (let py = 0; py < SIZE; py++) {
 				for (let px = 0; px < SIZE; px++) {
 					const wx = left + (px / SIZE) * span;
@@ -494,16 +495,14 @@
 					image.data[at] = 96 + (232 - 96) * warm + (255 - 232) * core * warm;
 					image.data[at + 1] = 176 + (168 - 176) * warm + 60 * core;
 					image.data[at + 2] = 186 + (104 - 186) * warm + 90 * core;
-					image.data[at + 3] = 255 * Math.min(0.4, thick * 0.5);
+					image.data[at + 3] = 255 * Math.min(0.26, thick * 0.32);
 				}
 			}
 			paint.putImageData(image, 0, 0);
-			g.imageSmoothingEnabled = true;
-			g.imageSmoothingQuality = "high";
-			g.drawImage(small, left, top, span, span);
+			return { picture: small, span };
 		}
 
-		/** A few far things, so the sky is not empty: a galaxy seen nearly edge-on, a planet with its dark side, a small moon. */
+		/** One far thing, so the sky is not empty: a galaxy seen nearly edge-on. */
 		function far(g, scale, narrow) {
 			// a galaxy, far off
 			g.save();
@@ -521,30 +520,6 @@
 			g.arc(0, 0, reach, 0, 6.29);
 			g.fill();
 			g.restore();
-
-			// a planet, lit from the left, most of it in its own shadow
-			g.globalCompositeOperation = "source-over";
-			const size = scale * (narrow ? 0.03 : 0.024);
-			const px = width * (narrow ? 0.84 : 0.8);
-			const py = height * (narrow ? 0.045 : 0.085);
-			const lit = g.createRadialGradient(px - size * 0.75, py - size * 0.35, size * 0.1, px, py, size * 1.25);
-			lit.addColorStop(0, "#e9e4d8");
-			lit.addColorStop(0.3, "#8f8a80");
-			lit.addColorStop(0.62, "#161514");
-			lit.addColorStop(1, "#000000");
-			g.fillStyle = lit;
-			g.beginPath();
-			g.arc(px, py, size, 0, 6.29);
-			g.fill();
-			// and its moon
-			const moon = g.createRadialGradient(px + size * 1.9 - 2, py + size * 0.7 - 1, 0, px + size * 1.9, py + size * 0.7, size * 0.24);
-			moon.addColorStop(0, "#f0f0f0");
-			moon.addColorStop(0.55, "#6f6f6f");
-			moon.addColorStop(1, "#0a0a0a");
-			g.fillStyle = moon;
-			g.beginPath();
-			g.arc(px + size * 1.9, py + size * 0.7, size * 0.2, 0, 6.29);
-			g.fill();
 		}
 
 		function shoot(t) {
@@ -603,6 +578,23 @@
 			context.clearRect(0, 0, width, height);
 			context.drawImage(clouds, 0, 0, width, height);
 			context.globalCompositeOperation = "lighter";
+			context.imageSmoothingQuality = "high";
+
+			// the gas moves: two sheets of it turn, swell and drift against each other, one brightening as the other dims
+			for (const nebula of nebulae) {
+				for (const [index, sheet] of nebula.sheets.entries()) {
+					const way = index ? -1 : 1;
+					const slow = t * 0.045 + nebula.breath;
+					const size = sheet.span * (1 + 0.07 * Math.sin(slow * 1.3 + index * 2));
+					context.save();
+					context.translate(nebula.x + way * 14 * Math.sin(slow * 0.9), nebula.y + way * 9 * Math.cos(slow * 0.7));
+					context.rotate(way * 0.16 * Math.sin(slow * 0.6 + index));
+					context.globalAlpha = 0.55 + 0.4 * Math.sin(slow * 1.7 + index * Math.PI);
+					context.drawImage(sheet.picture, -size / 2, -size / 2, size, size);
+					context.restore();
+				}
+			}
+			context.globalAlpha = 1;
 
 			// far stars drift sideways, the near ones faster, and fall behind as the page scrolls
 			drift += step * 4;

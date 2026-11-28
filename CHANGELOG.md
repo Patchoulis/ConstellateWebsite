@@ -9,9 +9,9 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Added
 
-- The sky moves: nebulae hold scattered stars, and a constellation draws itself inside one now and then or under
+- The sky moves: nebulae of slowly churning gas hold scattered stars, and a constellation draws itself inside one now and then or under
   the pointer. Stars drift behind the whole page, each with its own glow, shooting stars cross the top, and a far
-  planet and a galaxy keep the black from being empty. At the end of the page a star turns slowly, with two small moons
+  galaxy keeps the black from being empty. At the end of the page a star turns slowly, with two small moons
   going round it.
 - Scrolling settles on a section when it stops near one, and the list of features and the links at the top snap as
   they are swiped.
