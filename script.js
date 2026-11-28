@@ -632,15 +632,15 @@ float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
 float billow(vec2 p){float s=0.,w=.5;for(int i=0;i<4;i++){s+=w*noise(p);p=p*2.03+vec2(11.7,5.3);w*=.5;}return s/.9375;}`;
 
 	// The nebulae: billowing gas bent into wisps, thick where a nebula is and gone beyond it, with lanes of dust;
-	// warm where it is dense and sea-green where it thins. It churns slowly. And it is a fluid to the pointer: each
-	// place the pointer has just been pushes the gas outward and along with it, and once the pointer has gone the gas
+	// warm where it is dense and sea-green where it thins. It churns slowly. And it parts for the pointer: each
+	// place the pointer has just been clears a little of the gas, ragged at its edge, and once the pointer has gone the gas
 	// rushes back in, past where it was, before it comes to rest (uTrail: where, and how long ago; uPush: which way).
 	const GAS = `
 #define GRAIN 230.
 #define FLOOR .34
 #define GAIN 4.4
 #define CAP .2
-uniform vec2 uSize;uniform float uTime;uniform float uDot;uniform vec3 uNebula[7];uniform vec4 uTrail[8];uniform vec2 uPush[8];uniform sampler2D uFlow;uniform float uFluid;
+uniform vec2 uSize;uniform float uTime;uniform float uDot;uniform vec3 uNebula[7];uniform vec4 uTrail[12];uniform vec2 uPush[12];
 void main(){
  vec2 p=vec2(gl_FragCoord.x,uSize.y-gl_FragCoord.y)/uSize.y;
  float body=0.;
@@ -648,10 +648,13 @@ void main(){
  body=min(body,1.);
  if(body<.02){gl_FragColor=vec4(0.);return;}
  vec2 q=p;float cleared=0.,rush=0.;
- for(int i=0;i<8;i++){vec2 d=p-uTrail[i].xy;float age=uTrail[i].z;float g=exp(-dot(d,d)/(4200.*uDot*uDot))*(1.-age);
-  float f=exp(-3.*age)*cos(5.*age);q-=(d*1.5+uPush[i]*.03)*g*f;cleared+=g*max(f,0.);rush+=g*max(-f,0.);}
- vec4 flow=texture2D(uFlow,gl_FragCoord.xy/uSize)*uFluid;
- q-=vec2(flow.x*uSize.x/uSize.y,-flow.y);cleared+=flow.z;
+ for(int i=0;i<12;i++){vec2 d=p-uTrail[i].xy;float age=uTrail[i].z;
+  float rag=.5+noise(p/(uDot*24.)+vec2(uTime*.3,float(i)*3.7));
+  float g=exp(-dot(d,d)/(1500.*uDot*uDot*rag))*(1.-age);
+  float f=exp(-3.*age)*cos(5.*age);
+  float turn=(noise(p/(uDot*70.)+7.3)-.5)*1.8;
+  vec2 s=vec2(d.x*cos(turn)-d.y*sin(turn),d.x*sin(turn)+d.y*cos(turn));
+  q-=(s*.45+uPush[i]*uDot*7.)*g*f;cleared+=g*max(f,0.);rush+=g*max(-f,0.);}
  float t=uTime*.02;
  vec2 u=q/(uDot*GRAIN);
  vec2 bend=vec2(billow(u+vec2(1.7,9.2)+t),billow(u+vec2(8.3,2.8)-t));
@@ -659,7 +662,7 @@ void main(){
  float threads=1.-abs(2.*billow(u*2.1+3.1*bend.yx)-1.);
  float dust=billow(u*1.4+20.+2.*bend.x);
  float thick=max(0.,gas-FLOOR)*GAIN*(.55+.75*threads*threads)*pow(body,1.25)*clamp((dust-.3)*3.4,0.,1.);
- thick=min(thick*(1.+2.2*rush),1.)*(1.-min(cleared*.9,.92));
+ thick=min(thick*(1.+1.1*rush),1.)*(1.-min(cleared*.85,.86));
  float warm=clamp((gas-.42)*3.+(bend.x-.5)*1.4,0.,1.);
  vec3 tint=mix(vec3(.38,.69,.73),vec3(.91,.66,.41),warm)+vec3(.09,.2,.3)*thick*thick*warm;
  float a=min(CAP,thick*.3);
@@ -690,182 +693,6 @@ void main(){
  gl_FragColor=vec4(mix(lit,c,edge),mix(glow,1.,edge));
 }`;
 
-	// ── The fluid: a small grid the graphics card works out, a few times smaller than the screen ──
-	// How the gas is flowing at each place (MOVE carries the flow along itself and adds the pointer's push and the
-	// pull of gas into where it has been cleared); then no gas is made or lost (APART, PRESS, EASE: the flow is evened
-	// out, which is what makes it curl round the pointer instead of piling up); then the gas itself is carried by the
-	// flow (MOVE again: how far each bit has been moved from its place, and how much has been cleared away).
-	const MOVE = `
-uniform sampler2D uField;uniform sampler2D uVel;uniform sampler2D uState;uniform vec2 uTexel;uniform float uDt;uniform vec4 uKeep;
-uniform float uCarry;uniform vec4 uSplat;uniform vec3 uAdd;uniform float uRadial;uniform float uInflow;uniform float uAspect;
-void main(){vec2 uv=gl_FragCoord.xy*uTexel;vec2 v=texture2D(uVel,uv).xy;
- vec4 f=texture2D(uField,uv-v*uDt)*uKeep;
- f.xy+=v*uDt*uCarry;
- vec2 d=uv-uSplat.xy;d.x*=uAspect;float g=exp(-dot(d,d)/uSplat.z)*uSplat.w;
- f.xyz+=uAdd*g;
- f.xy+=d/(length(d)+.0001)*g*uRadial*vec2(1./uAspect,1.);
- if(uInflow>0.){float l=texture2D(uState,uv-vec2(uTexel.x,0.)).z,r=texture2D(uState,uv+vec2(uTexel.x,0.)).z;
-  float b=texture2D(uState,uv-vec2(0.,uTexel.y)).z,t=texture2D(uState,uv+vec2(0.,uTexel.y)).z;
-  f.xy+=vec2(r-l,t-b)*uInflow*uDt;}
- f.z=clamp(f.z,0.,1.);
- gl_FragColor=f;}`;
-	const APART = `
-uniform sampler2D uVel;uniform vec2 uTexel;
-void main(){vec2 uv=gl_FragCoord.xy*uTexel;
- float l=texture2D(uVel,uv-vec2(uTexel.x,0.)).x,r=texture2D(uVel,uv+vec2(uTexel.x,0.)).x;
- float b=texture2D(uVel,uv-vec2(0.,uTexel.y)).y,t=texture2D(uVel,uv+vec2(0.,uTexel.y)).y;
- gl_FragColor=vec4(.5*(r-l+t-b),0.,0.,1.);}`;
-	const PRESS = `
-uniform sampler2D uPressure;uniform sampler2D uSpread;uniform vec2 uTexel;
-void main(){vec2 uv=gl_FragCoord.xy*uTexel;
- float l=texture2D(uPressure,uv-vec2(uTexel.x,0.)).x,r=texture2D(uPressure,uv+vec2(uTexel.x,0.)).x;
- float b=texture2D(uPressure,uv-vec2(0.,uTexel.y)).x,t=texture2D(uPressure,uv+vec2(0.,uTexel.y)).x;
- gl_FragColor=vec4((l+r+b+t-texture2D(uSpread,uv).x)*.25,0.,0.,1.);}`;
-	const EASE = `
-uniform sampler2D uVel;uniform sampler2D uPressure;uniform vec2 uTexel;
-void main(){vec2 uv=gl_FragCoord.xy*uTexel;
- float l=texture2D(uPressure,uv-vec2(uTexel.x,0.)).x,r=texture2D(uPressure,uv+vec2(uTexel.x,0.)).x;
- float b=texture2D(uPressure,uv-vec2(0.,uTexel.y)).x,t=texture2D(uPressure,uv+vec2(0.,uTexel.y)).x;
- vec2 v=texture2D(uVel,uv).xy-.5*vec2(r-l,t-b);
- gl_FragColor=vec4(v,0.,1.);}`;
-
-	/**
-	 * The fluid of one painted picture, or null where the graphics card cannot keep the numbers it needs (it wants
-	 * textures of half-precision numbers that can be drawn into and read smoothly; nearly every card has them, and
-	 * where one has not, the gas answers the pointer in the simpler way it did before).
-	 */
-	function fluid(picture, wide, tall) {
-		const gl = picture.gl;
-		const half = gl.getExtension("OES_texture_half_float");
-		if (!half || !gl.getExtension("OES_texture_half_float_linear")) return null;
-		const sheet = () => {
-			const texture = gl.createTexture();
-			gl.bindTexture(gl.TEXTURE_2D, texture);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-			gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, wide, tall, 0, gl.RGBA, half.HALF_FLOAT_OES, null);
-			const buffer = gl.createFramebuffer();
-			gl.bindFramebuffer(gl.FRAMEBUFFER, buffer);
-			gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
-			if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return null;
-			gl.clearColor(0, 0, 0, 0);
-			gl.clear(gl.COLOR_BUFFER_BIT);
-			return { texture, buffer };
-		};
-		// two of each, read from one and written to the other, then swapped
-		const pair = () => {
-			const read = sheet();
-			const write = sheet();
-			return read && write ? { read, write } : null;
-		};
-		const turn = (both) => {
-			const was = both.read;
-			both.read = both.write;
-			both.write = was;
-		};
-		const speed = pair();
-		const state = pair();
-		const pressure = pair();
-		const spread = sheet();
-		const move = picture.build(MOVE, [
-			"uField",
-			"uVel",
-			"uState",
-			"uTexel",
-			"uDt",
-			"uKeep",
-			"uCarry",
-			"uSplat",
-			"uAdd",
-			"uRadial",
-			"uInflow",
-			"uAspect",
-		]);
-		const apart = picture.build(APART, ["uVel", "uTexel"]);
-		const press = picture.build(PRESS, ["uPressure", "uSpread", "uTexel"]);
-		const ease = picture.build(EASE, ["uVel", "uPressure", "uTexel"]);
-		gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-		if (!speed || !state || !pressure || !spread || !move || !apart || !press || !ease) return null;
-
-		const into = (program, target) => {
-			gl.useProgram(program.program);
-			gl.bindFramebuffer(gl.FRAMEBUFFER, target.buffer);
-			gl.viewport(0, 0, wide, tall);
-			gl.uniform2f(program.at.uTexel, 1 / wide, 1 / tall);
-			return program.at;
-		};
-		const from = (unit, texture, where) => {
-			gl.activeTexture(gl.TEXTURE0 + unit);
-			gl.bindTexture(gl.TEXTURE_2D, texture);
-			gl.uniform1i(where, unit);
-		};
-		const done = () => gl.drawArrays(gl.TRIANGLES, 0, 3);
-
-		return {
-			/** The gas as it stands: how far it has been moved (x, y) and how much has been cleared (z). */
-			texture: () => state.read.texture,
-			/**
-			 * One moment on. `hand` is the pointer: whether it is there, where (0 to 1 across and up), how fast it is
-			 * going (the same, a second), how round a dot is here, and whether it has just burst outward (a click).
-			 */
-			step(dt, hand) {
-				const reach = hand.reach * hand.reach;
-				// the flow: carried along itself, pushed by the pointer, and drawn into what has been cleared
-				let at = into(move, speed.write);
-				from(0, speed.read.texture, at.uField);
-				from(1, speed.read.texture, at.uVel);
-				from(2, state.read.texture, at.uState);
-				const lasting = Math.pow(0.3, dt);
-				gl.uniform1f(at.uDt, dt);
-				gl.uniform4f(at.uKeep, lasting, lasting, 1, 1);
-				gl.uniform1f(at.uCarry, 0);
-				gl.uniform4f(at.uSplat, hand.x, hand.y, reach, hand.on ? 1 : 0);
-				gl.uniform3f(at.uAdd, hand.vx * 0.36, hand.vy * 0.36, 0);
-				gl.uniform1f(at.uRadial, hand.burst ? 1.6 : Math.min(0.5, Math.hypot(hand.vx, hand.vy) * 0.12));
-				gl.uniform1f(at.uInflow, 0.5);
-				gl.uniform1f(at.uAspect, hand.aspect);
-				done();
-				turn(speed);
-				// no gas is made or lost: the flow is evened out
-				at = into(apart, spread);
-				from(0, speed.read.texture, at.uVel);
-				done();
-				for (let i = 0; i < hand.rounds; i++) {
-					at = into(press, pressure.write);
-					from(0, pressure.read.texture, at.uPressure);
-					from(1, spread.texture, at.uSpread);
-					done();
-					turn(pressure);
-				}
-				at = into(ease, speed.write);
-				from(0, speed.read.texture, at.uVel);
-				from(1, pressure.read.texture, at.uPressure);
-				done();
-				turn(speed);
-				// the gas: carried by the flow, drifting back to its place; and cleared where the pointer is, for as
-				// long as it is there
-				at = into(move, state.write);
-				from(0, state.read.texture, at.uField);
-				from(1, speed.read.texture, at.uVel);
-				from(2, state.read.texture, at.uState);
-				const back = Math.pow(0.5, dt);
-				gl.uniform1f(at.uDt, dt);
-				gl.uniform4f(at.uKeep, back, back, Math.pow(0.12, dt), 1);
-				gl.uniform1f(at.uCarry, 1);
-				gl.uniform4f(at.uSplat, hand.x, hand.y, reach, hand.on ? 1 : 0);
-				gl.uniform3f(at.uAdd, 0, 0, 6 * dt);
-				gl.uniform1f(at.uRadial, 0);
-				gl.uniform1f(at.uInflow, 0);
-				gl.uniform1f(at.uAspect, hand.aspect);
-				done();
-				turn(state);
-				gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-			},
-		};
-	}
-
 	/* ───────── The sky: nebulae with stars inside, where a constellation draws itself now and then or under the pointer ───────── */
 	const canvas = $("#sky");
 	if (canvas && canvas.getContext) {
@@ -886,16 +713,15 @@ void main(){vec2 uv=gl_FragCoord.xy*uTexel;
 		let streaks = [];
 		// the gas, where the graphics card paints it, and where the pointer has lately been in it
 		let gas = null;
-		let flowing = null;
 		let fitted = -1;
-		let burst = false;
 		// rings that spread from a click, lighting the stars as they pass
 		let ripples = [];
 		let clock = 0;
 		let lobes = new Float32Array(21);
 		const trail = [];
-		const spots = new Float32Array(32);
-		const pushes = new Float32Array(16);
+		const SPOTS = 12;
+		const spots = new Float32Array(SPOTS * 4);
+		const pushes = new Float32Array(SPOTS * 2);
 		let nextStreak = 2;
 		let nextFigure = 1.2;
 		let drift = 0;
@@ -1019,7 +845,7 @@ void main(){vec2 uv=gl_FragCoord.xy*uTexel;
 			g.scale(ratio, ratio);
 			g.globalCompositeOperation = "lighter";
 			if (!gas) {
-				gas = shaded(2, 2, GAS, ["uSize", "uTime", "uDot", "uNebula", "uTrail", "uPush", "uFlow", "uFluid"]);
+				gas = shaded(2, 2, GAS, ["uSize", "uTime", "uDot", "uNebula", "uTrail", "uPush"]);
 				if (gas) {
 					// the gas is a layer of its own under the stars: the graphics card shows it without it being copied
 					gas.canvas.id = "gas";
@@ -1037,9 +863,6 @@ void main(){vec2 uv=gl_FragCoord.xy*uTexel;
 					.forEach((nebula, index) => lobes.set([nebula.x / height, nebula.y / height, (nebula.reach / height) * 0.9], index * 3));
 				for (let i = nebulae.length; i < 7; i++) lobes[i * 3 + 2] = 0.001;
 				trail.length = 0;
-				// the fluid's grid: a dot of it for every nine or so of the screen's
-				const wide = Math.max(48, Math.min(224, Math.round(width / (power === 2 ? 9 : 14))));
-				flowing = power > 0 ? fluid(gas, wide, Math.max(32, Math.min(320, Math.round((wide * height) / width)))) : null;
 				fitted = power;
 			} else {
 				// no graphics card to paint with: the gas is painted once as two sheets, which are moved
@@ -1223,37 +1046,20 @@ void main(){vec2 uv=gl_FragCoord.xy*uTexel;
 			if (gas && fitted !== power) build();
 			if (gas && !gas.lost) {
 				const moved = Math.hypot(moveX, moveY);
-				const live = tier === "full";
-				if (flowing && live) {
-					// the fluid: the pointer pushes it along and aside, and holds the gas clear for as long as it stays
-					const dt = Math.max(0.004, step);
-					flowing.step(dt, {
-						on: pointer.on,
-						x: pointer.x / width,
-						y: 1 - pointer.y / height,
-						vx: Math.max(-3, Math.min(3, moveX / width / dt)),
-						vy: Math.max(-3, Math.min(3, -moveY / height / dt)),
-						reach: 58 / height,
-						aspect: width / height,
-						burst,
-						rounds: power === 2 ? 12 : 6,
-					});
-					burst = false;
-					trail.length = 0;
-				} else if (live) {
-					// without the fluid: each place the pointer has been pushes the gas out and lets it rush back, and the
-					// place it rests at stays clear
-					for (const spot of trail) spot.age += step / 1.7;
+				if (tier === "full") {
+					// each place the pointer has lately been clears the gas a little and lets it close in again, and the place
+					// it rests at stays clear for as long as it is there
+					for (const spot of trail) spot.age += step / 1.6;
 					while (trail.length && trail[0].age >= 1) trail.shift();
 					const head = trail[trail.length - 1];
-					if (moved > 0.5 && moved < 400 && (!head || Math.hypot(pointer.x - head.x, pointer.y - head.y) > 24)) {
-						if (trail.length === 8) trail.shift();
+					if (moved > 0.5 && moved < 400 && (!head || Math.hypot(pointer.x - head.x, pointer.y - head.y) > 16)) {
+						if (trail.length === SPOTS) trail.shift();
 						trail.push({ x: pointer.x, y: pointer.y, vx: moveX / moved, vy: moveY / moved, age: 0 });
-					} else if (head && pointer.on) head.age = 0;
+					} else if (head && pointer.on && Math.hypot(pointer.x - head.x, pointer.y - head.y) <= 16) head.age = 0;
 				}
 				spots.fill(0);
 				pushes.fill(0);
-				for (let i = 0; i < 8; i++) {
+				for (let i = 0; i < SPOTS; i++) {
 					const spot = trail[i];
 					spots.set(spot ? [spot.x / height, spot.y / height, spot.age, 1] : [-9, -9, 1, 0], i * 4);
 					if (spot) pushes.set([spot.vx, spot.vy], i * 2);
@@ -1267,10 +1073,6 @@ void main(){vec2 uv=gl_FragCoord.xy*uTexel;
 				gl.uniform3fv(at.uNebula, lobes);
 				gl.uniform4fv(at.uTrail, spots);
 				gl.uniform2fv(at.uPush, pushes);
-				gl.activeTexture(gl.TEXTURE0);
-				gl.bindTexture(gl.TEXTURE_2D, flowing ? flowing.texture() : null);
-				gl.uniform1i(at.uFlow, 0);
-				gl.uniform1f(at.uFluid, flowing ? 1 : 0);
 				gas.paint();
 			} else {
 				// the plain way: two sheets of gas turn, swell and drift against each other, one brightening as the other dims
@@ -1337,10 +1139,10 @@ void main(){vec2 uv=gl_FragCoord.xy*uTexel;
 						const dx = star.x + (star.ox || 0) - pointer.x;
 						const dy = star.y + (star.oy || 0) - pointer.y;
 						const away = Math.hypot(dx, dy) || 1;
-						if (pointer.on && away < 150) {
-							near = (1 - away / 150) ** 2;
-							star.vx = (star.vx || 0) + ((dx / away) * 900 * near + (moveX / Math.max(step, 0.008)) * 0.5 * near) * step;
-							star.vy = (star.vy || 0) + ((dy / away) * 900 * near + (moveY / Math.max(step, 0.008)) * 0.5 * near) * step;
+						if (pointer.on && away < 100) {
+							near = (1 - away / 100) ** 2;
+							star.vx = (star.vx || 0) + ((dx / away) * 110 * near + (moveX / Math.max(step, 0.008)) * 0.05 * near) * step;
+							star.vy = (star.vy || 0) + ((dy / away) * 110 * near + (moveY / Math.max(step, 0.008)) * 0.05 * near) * step;
 							if (away < closest) {
 								closest = away;
 								touched = star;
@@ -1353,8 +1155,8 @@ void main(){vec2 uv=gl_FragCoord.xy*uTexel;
 							const hit = Math.exp(-(((from - front) / 34) ** 2)) * Math.max(0, 1 - (t - ripple.born) / 1.4);
 							lit = Math.max(lit, hit);
 							if (hit > 0.02 && from > 1) {
-								star.vx = (star.vx || 0) + ((star.x - ripple.x) / from) * 260 * hit * step;
-								star.vy = (star.vy || 0) + ((star.y - ripple.y) / from) * 260 * hit * step;
+								star.vx = (star.vx || 0) + ((star.x - ripple.x) / from) * 45 * hit * step;
+								star.vy = (star.vy || 0) + ((star.y - ripple.y) / from) * 45 * hit * step;
 							}
 						}
 						star.vx = ((star.vx || 0) - (star.ox || 0) * 34 * step) * (1 - Math.min(1, 5 * step));
@@ -1435,7 +1237,6 @@ void main(){vec2 uv=gl_FragCoord.xy*uTexel;
 			const box = canvas.getBoundingClientRect();
 			ripples.push({ x: event.clientX - box.left, y: event.clientY - box.top, born: clock });
 			if (ripples.length > 4) ripples.shift();
-			burst = true;
 		});
 		hero.addEventListener("pointerleave", () => {
 			pointer.on = false;
