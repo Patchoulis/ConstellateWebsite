@@ -1,0 +1,560 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Constellate: map a field of papers like a night sky</title>
+<meta name="description" content="Constellate takes a conference's accepted papers or a range of arXiv, groups them into communities, and lets you explore them as a field of glowing clusters. Open source, and everything is computed on your own computer.">
+<meta name="theme-color" content="#07080d">
+<meta property="og:title" content="Constellate">
+<meta property="og:description" content="Map a field of papers like a night sky. Open source, runs on your own computer.">
+<meta property="og:image" content="assets/shots/graph.jpg">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#top" aria-label="Constellate, top of page">
+    <img src="assets/icon.svg" alt="" width="28" height="28">
+    <span>Constellate</span>
+  </a>
+  <nav class="nav-links" aria-label="Sections">
+    <a href="#idea">Idea</a>
+    <a href="#features">Features</a>
+    <a href="#guide">Guide</a>
+    <a href="#pipeline">Pipeline</a>
+    <a href="#private">Privacy</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="nav-cta">
+    <a class="btn ghost small" href="https://github.com/Patchoulis/Constellate" rel="noopener">GitHub</a>
+    <a class="btn solid small" href="#download">Download</a>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ───────────── Hero ───────────── -->
+<section class="hero" id="top">
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <div class="hero-inner">
+    <p class="eyebrow"><span class="dot"></span>Open source · MIT · Runs on your own computer</p>
+    <h1>Map a field of papers<br>like a <em>night sky</em>.</h1>
+    <p class="lede">Constellate takes a conference's accepted papers, or everything submitted to arXiv in a date range, groups them into communities by what they are about, and draws the result as glowing clusters you can zoom into and read from.</p>
+
+    <div class="hero-actions">
+      <a class="btn solid big" id="hero-download" href="#download">
+        <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 19h14"/></svg>
+        <span id="hero-download-label">Download Constellate</span>
+      </a>
+      <a class="btn ghost big" href="#features">See what it does</a>
+    </div>
+    <p class="hero-meta" id="hero-meta">Windows 10/11 and Linux, 64-bit · <a href="#download">all downloads</a></p>
+  </div>
+
+  <figure class="window hero-shot">
+    <div class="window-bar"><i></i><i></i><i></i><span>Constellate · NeurIPS and ICML 2026 · 15,741 papers</span></div>
+    <img class="zoomable" src="assets/shots/graph.jpg" width="2200" height="1350" alt="Constellate's main window: a sidebar for starting runs, a graph of 24 glowing paper communities, and a list of the communities with their sizes and keywords.">
+  </figure>
+</section>
+
+<section class="strip" aria-label="The run pictured on this page">
+  <div><b>15,741</b><span>papers in the run pictured</span></div>
+  <div><b>24</b><span>communities, 138 with sub-communities</span></div>
+  <div><b>9</b><span>conferences with official lists</span></div>
+  <div><b>0</b><span>accounts, servers or uploads needed</span></div>
+</section>
+
+<!-- ───────────── 01 Idea ───────────── -->
+<section class="section" id="idea">
+  <header class="section-head">
+    <p class="kicker">01 / The idea</p>
+    <h2>Thousands of papers.<br>One picture you can walk through.</h2>
+    <p class="section-lede">A big conference accepts more papers than anyone can skim. Constellate reads every title and abstract, places similar papers next to each other, and shows you the shape of the whole field before you read a single PDF.</p>
+  </header>
+  <div class="trio">
+    <article class="card reveal">
+      <span class="num">A</span>
+      <h3>Gather</h3>
+      <p>Pick conferences and a year, or a date range of arXiv. Papers come straight from the conference's own site or the arXiv API.</p>
+    </article>
+    <article class="card reveal">
+      <span class="num">B</span>
+      <h3>Constellate</h3>
+      <p>Each paper is embedded on your graphics card, then the set is split into communities and sub-communities with spectral clustering.</p>
+    </article>
+    <article class="card reveal">
+      <span class="num">C</span>
+      <h3>Explore</h3>
+      <p>Zoom from the whole field into a niche, open any paper in the built-in reader, and ask questions that are answered with the papers' own words.</p>
+    </article>
+  </div>
+</section>
+
+<!-- ───────────── 02 Features ───────────── -->
+<section class="section" id="features">
+  <header class="section-head">
+    <p class="kicker">02 / Features</p>
+    <h2>Everything in the window.</h2>
+    <p class="section-lede">Pick a feature to see it. Every picture is the real app, showing a run of NeurIPS and ICML 2026. Click a picture to enlarge it.</p>
+  </header>
+
+  <div class="explorer" id="explorer">
+    <div class="tablist" role="tablist" aria-label="Features" aria-orientation="vertical"></div>
+    <div class="panels">
+
+      <article class="panel" data-tab="The graph" data-group="Graph">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>The graph</span></div><img class="zoomable" loading="lazy" src="assets/shots/graph.jpg" width="2200" height="1350" alt="The whole run drawn as 24 coloured clusters of dots, each labelled with its community's name."></figure>
+        <div class="panel-text">
+          <h3>A field of glowing clusters</h3>
+          <p>Every paper is a dot. What shows that papers belong together is the glow: each paper adds a faint halo in its community's colour, and the halos add up.</p>
+          <ul>
+            <li>Drag to move, scroll to zoom, <b>Recenter</b> to come back.</li>
+            <li>Click a community in the list to focus it, click a paper to open it.</li>
+            <li>One canvas draws all 15,741 papers at once.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="Zoom and links" data-group="Graph">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>Zoomed in · sub-communities</span></div><img class="zoomable" loading="lazy" src="assets/shots/zoom.jpg" width="2200" height="1350" alt="The graph zoomed in: sub-communities with their own names, and a hovered paper with lines to its closest papers."></figure>
+        <div class="panel-text">
+          <h3>Zoom in to go deeper</h3>
+          <p>Zooming switches from communities to their sub-communities, each with its own glow and title, several levels down.</p>
+          <ul>
+            <li>Point at a paper to see its title, its community and lines to the papers it is closest to.</li>
+            <li>A paper is linked only to its few most similar papers: the list is cut at the largest drop in similarity, at most 8.</li>
+            <li>Larger dots are orals and spotlights.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="Filter chips" data-group="Graph">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>Posters dimmed</span></div><img class="zoomable" loading="lazy" src="assets/shots/chips.jpg" width="2200" height="1350" alt="The graph with posters dimmed, leaving only orals and spotlights bright."></figure>
+        <div class="panel-text">
+          <h3>Show or dim papers by kind</h3>
+          <p>Chips above the graph dim orals, spotlights, posters, and papers tagged or not tagged "AI detected", without redoing the run. Here the posters are dimmed, so the orals and spotlights stand out.</p>
+          <ul>
+            <li>Acceptance comes from each conference's own list.</li>
+            <li>Hover a chip or a tag and it explains what it means and where it came from.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="Community panel" data-group="Communities">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>A community in focus</span></div><img class="zoomable" loading="lazy" src="assets/shots/community.jpg" width="2200" height="1350" alt="One community in focus on the graph with its description, keywords, statistics, closest communities and most central papers in the panel on the right.">
+        </figure>
+        <div class="panel-text">
+          <h3>What a community is about</h3>
+          <p>Focus a community and the panel shows its name and description, the terms that set it apart, its sub-communities, the communities closest to it, and the papers nearest to its mean embedding.</p>
+          <ul>
+            <li>Sort the list by papers, saturation, tightness, highlights, cited by, or cites.</li>
+            <li>Counts of orals and spotlights, and of each conference's papers.</li>
+            <li>Names and descriptions are written by a language model. Without a key, communities are named by their distinguishing terms.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="Overviews" data-group="Communities">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>Overview · estimate first</span></div><img class="zoomable" loading="lazy" src="assets/shots/overview.jpg" width="2200" height="1350" alt="The overview panel of a community, showing what an overview does and what writing it would cost before anything is sent."></figure>
+        <div class="panel-text">
+          <h3>Overviews that cite their papers</h3>
+          <p>The model reads the community's papers and what the graph says about them, then writes labelled sections: common methods, recurring findings, promising directions, patterns in the structure, open questions.</p>
+          <ul>
+            <li>Repetition is the test: every point must cite at least three papers that share it.</li>
+            <li>Citations are checked against the community's own papers. A point left with too few is dropped.</li>
+            <li>The cost is shown before it is written, and an overview is written once and kept.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="Questions and tables" data-group="Communities">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>Agree / disagree · Table · Citation kinds</span></div><img class="zoomable" loading="lazy" src="assets/shots/panel-questions.jpg" width="2200" height="1350" alt="The lower part of a community's panel: reviews taken together, a yes/no question field with suggested terms, the table button and citation kinds."></figure>
+        <div class="panel-text">
+          <h3>Ask a whole community</h3>
+          <p>Further down a community's panel are tools that put one question to many papers at once.</p>
+          <ul>
+            <li><b>Agree / disagree</b>: ask a yes/no question and see the papers placed in groups, each with its own words. Never one verdict.</li>
+            <li><b>Table</b>: one row per paper, one column per question, every value with the paper's words beside it.</li>
+            <li><b>Citation kinds</b>: which papers the community uses as a baseline, contrasts with, takes data from, or builds on.</li>
+            <li><b>Reviews taken together</b>: what the community's reviewers praise and criticise in common.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="Paper reader" data-group="Reader">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>Reader · Abstract</span></div><img class="zoomable" loading="lazy" src="assets/shots/reader-abstract.jpg" width="2200" height="1350" alt="The paper reader open on a paper's abstract, with its authors, venue and review score chips."></figure>
+        <div class="panel-text">
+          <h3>Read without leaving the window</h3>
+          <p>A paper opens in a reader beside the graph, with tabs for its Abstract, the Paper itself, its Text, Reviews, Citations and Claims.</p>
+          <ul>
+            <li>Titles and abstracts render their LaTeX.</li>
+            <li>Review scores appear as chips: overall recommendation, significance, originality, soundness, presentation.</li>
+            <li>What the authors declare is read from the PDF: the NeurIPS checklist, and limitations, impact, ethics, reproducibility and LLM-usage statements.</li>
+            <li>"Closest papers" lists the open paper's links.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="PDF and text" data-group="Reader">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>Reader · Text</span></div><img class="zoomable" loading="lazy" src="assets/shots/reader-text.jpg" width="2200" height="1350" alt="The reader's Text tab showing a paper's text as read from its PDF."></figure>
+        <div class="panel-text">
+          <h3>The PDF, and its text</h3>
+          <p>The Paper tab shows the PDF, fetched once and served from disk after that. The Text tab shows the paper's text as read from the PDF, with running headers, page numbers and the reference list left out.</p>
+          <ul>
+            <li><b>Explain this</b>: select a passage, an equation or a caption to have it explained, every statement with the paper's own words beside it.</li>
+            <li>The paper's own definitions of its symbols and terms are found without a model.</li>
+          </ul>
+          <figure class="window inset"><img class="zoomable" loading="lazy" src="assets/shots/reader-paper.jpg" width="2200" height="1350" alt="The reader's Paper tab showing the PDF."></figure>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="Claims and weaknesses" data-group="Reader">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>Reader · Claims</span></div><img class="zoomable" loading="lazy" src="assets/shots/reader-claims.jpg" width="2200" height="1350" alt="The reader's Claims tab offering to find the paper's claims and place 63 reviewers' points on them, with the estimated cost."></figure>
+        <div class="panel-text">
+          <h3>Claims, with the reviewers' points on them</h3>
+          <p>The Claims tab lays a paper's claims out as a tree, each with the paper's own words, and places its reviewers' points on the claims they are about.</p>
+          <ul>
+            <li>Reviewers come first. The model's own reading of gaps comes last, collapsed and labelled.</li>
+            <li>The Weaknesses section shows what reviewers raised, in their own words, each point opening at its place in the review.</li>
+            <li>There is no score and no verdict anywhere in it.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="Citation network" data-group="Reader">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>Reader · Citations</span></div><img class="zoomable" loading="lazy" src="assets/shots/reader-citations.jpg" width="2200" height="1350" alt="The reader's Citations tab, listing prior work the paper cites and papers that cite it, with buttons to read reference lists."></figure>
+        <div class="panel-text">
+          <h3>Citations from the papers themselves</h3>
+          <p>Citation networks use no citation service. They are built from the reference lists of the PDFs Constellate has read: what a paper cites, what cites it, and the sentences where the citing happens.</p>
+          <ul>
+            <li>Prior work and derivative work, sorted by most cited or newest.</li>
+            <li>It says plainly how many papers have been read, so a missing citation is never mistaken for "not cited".</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="Ask the run" data-group="Tools">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>Ask the run</span></div><img class="zoomable" loading="lazy" src="assets/shots/ask.jpg" width="2200" height="1350" alt="The Ask the run panel with a question typed in, about to search 15,741 papers."></figure>
+        <div class="panel-text">
+          <h3>Ask all 15,741 papers a question</h3>
+          <p>Ask a whole run, or one community. The passages that match are found first, with no model and at no cost, and shown with their citations.</p>
+          <ul>
+            <li>The model is asked only when you click the button that shows what it would cost.</li>
+            <li>Its answer is a list of statements, each followed by the papers' words it rests on.</li>
+            <li>Statements whose quotes are not found in the papers are left out and counted.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="Marks and lasso" data-group="Tools">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>Marked papers</span></div><img class="zoomable" loading="lazy" src="assets/shots/marked.jpg" width="2200" height="1350" alt="Marked papers shown on the graph with yellow rings, links and names, and listed in the Marked tab."></figure>
+        <div class="panel-text">
+          <h3>Keep a reading list on the map</h3>
+          <p>Right-click a paper to mark it, or hold Ctrl and drag a lasso to mark every paper inside it. Marked papers get yellow rings, links and names on the graph and a list of their own.</p>
+          <ul>
+            <li>The eye beside the Marked tab hides and shows the marks.</li>
+            <li>Run the extraction table on just the papers you marked.</li>
+            <li>The selection key can be Ctrl, Shift or Alt.</li>
+          </ul>
+          <figure class="window inset"><img class="zoomable" loading="lazy" src="assets/shots/lasso.jpg" width="2200" height="1350" alt="A lasso being drawn around papers on the graph."></figure>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="Models and cost" data-group="Tools">
+        <figure class="window narrow"><div class="window-bar"><i></i><i></i><i></i><span>Choosing a model</span></div><img class="zoomable" loading="lazy" src="assets/shots/models.jpg" width="875" height="875" alt="The model menu in the sidebar, grouped by provider, with a short note on each model."></figure>
+        <div class="panel-text">
+          <h3>Your model, your key, your budget</h3>
+          <p>Anything a language model writes uses the provider you choose: Claude by default, OpenAI, Google Gemini, a dozen other hosted providers, or any OpenAI-compatible server such as Ollama or LM Studio on your own computer.</p>
+          <ul>
+            <li>Every model feature shows an estimate before anything is sent.</li>
+            <li>The sidebar shows the model's price and what has been spent, with a breakdown by purpose on hover.</li>
+            <li>A model with an unknown price says "cost not known", never 0.</li>
+            <li>No key at all? The graph, communities, reader and passage search still work.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="AI-text detector" data-group="Tools">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>Settings · Which papers · AI-written papers</span></div><img class="zoomable" loading="lazy" src="assets/shots/settings-2.jpg" width="2200" height="1350" alt="The Settings dialog scrolled to the paper filters and the AI-written papers section."></figure>
+        <div class="panel-text">
+          <h3>"AI detected", stated honestly</h3>
+          <p>Each abstract can be scored for wording of the kind language models produce, and papers above a threshold are tagged. The classifier is trained on your computer, on human abstracts from 2019 paired with model-written mirrors.</p>
+          <ul>
+            <li>A tag means "written the way these models write". It is not evidence about any one author.</li>
+            <li>Settings shows what was measured on papers the classifier never saw.</li>
+            <li>Filters can leave tagged papers out, keep only orals or spotlights, or leave out papers by what their authors declare.</li>
+          </ul>
+        </div>
+      </article>
+
+      <article class="panel" data-tab="Settings" data-group="Tools">
+        <figure class="window"><div class="window-bar"><i></i><i></i><i></i><span>Settings</span></div><img class="zoomable" loading="lazy" src="assets/shots/settings.jpg" width="2200" height="1350" alt="The Settings dialog: redo buttons for each step, graph selection key, and embedding options."></figure>
+        <div class="panel-text">
+          <h3>Tune the pipeline</h3>
+          <p>The gear opens the pipeline's settings, applied to the next run.</p>
+          <ul>
+            <li>Four clustering methods: spectral, spectral on a nearest-neighbour graph, k-means, and recursive Fiedler bisection.</li>
+            <li>Number of communities, smallest size, split threshold, sub-community levels, links per paper.</li>
+            <li>A button per step runs the open run again with that step done from scratch.</li>
+          </ul>
+        </div>
+      </article>
+
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── 03 Guide ───────────── -->
+<section class="section" id="guide">
+  <header class="section-head">
+    <p class="kicker">03 / How to use it</p>
+    <h2>From install to insight.</h2>
+    <p class="section-lede">Six steps, the first of which is the only one that takes a while.</p>
+  </header>
+
+  <ol class="steps">
+    <li class="step reveal">
+      <div class="step-n">1</div>
+      <div class="step-body">
+        <h3>Install and open</h3>
+        <p>Download the installer for your system <a href="#download">below</a> and run it. There is nothing else to install. On Windows, SmartScreen may say it does not recognise the installer, because it is not code-signed: choose <i>More info</i>, then <i>Run anyway</i>.</p>
+      </div>
+    </li>
+    <li class="step reveal">
+      <div class="step-n">2</div>
+      <div class="step-body">
+        <h3>Start a run</h3>
+        <p>In the sidebar, choose <b>Conferences</b> and tick the ones you want with a year, or choose <b>Date range</b> and pick arXiv categories. Then press <b>Run</b>. Each step shows its progress.</p>
+        <p class="note">The first run downloads the embedding model, Qwen3-Embedding-0.6B, about 1.2 GB, once. A graphics card embeds about a thousand papers a minute. Without one the processor is used, at about a minute per hundred.</p>
+        <div class="step-shots">
+          <figure class="window"><img class="zoomable" loading="lazy" src="assets/shots/newrun-conferences.jpg" width="875" height="950" alt="The conference picker, listing machine learning and computer vision conferences and where each list comes from."><figcaption>Conferences, and where each list comes from</figcaption></figure>
+          <figure class="window"><img class="zoomable" loading="lazy" src="assets/shots/newrun-dates.jpg" width="600" height="800" alt="The date range form with From and To dates and arXiv categories."><figcaption>Or a date range of arXiv</figcaption></figure>
+        </div>
+      </div>
+    </li>
+    <li class="step reveal">
+      <div class="step-n">3</div>
+      <div class="step-body">
+        <h3>Read the map</h3>
+        <p>When the run finishes, the graph appears. Scroll to zoom into sub-communities, drag to move, and point at a paper to see what it is closest to. Use the chips above the graph to dim posters and find the orals.</p>
+      </div>
+    </li>
+    <li class="step reveal">
+      <div class="step-n">4</div>
+      <div class="step-body">
+        <h3>Open a community, then a paper</h3>
+        <p>Click a community in the list on the right to focus it and read what it is about. Click any paper, on the graph or in a list, to open it in the reader. <kbd>Esc</kbd> closes the reader.</p>
+      </div>
+    </li>
+    <li class="step reveal">
+      <div class="step-n">5</div>
+      <div class="step-body">
+        <h3>Mark what matters</h3>
+        <p>Right-click a paper to mark it, or hold <kbd>Ctrl</kbd> and drag a lasso around a region. Your marks stay with the run under the <b>Marked</b> tab.</p>
+      </div>
+    </li>
+    <li class="step reveal">
+      <div class="step-n">6</div>
+      <div class="step-body">
+        <h3>Add a key for the written parts <span class="opt">optional</span></h3>
+        <p>Names, descriptions, overviews and answers are written by a language model, which needs its provider's API key. Put it in one file, <code>.env</code> in the data folder, then close the app and open it again:</p>
+        <div class="code" data-copy><pre><code>ANTHROPIC_API_KEY=...</code></pre></div>
+        <table class="paths">
+          <tr><th>Windows</th><td><code>%LOCALAPPDATA%\Constellate\data</code></td></tr>
+          <tr><th>Linux</th><td><code>~/.local/share/constellate/data</code></td></tr>
+        </table>
+        <p class="note">The key is read by the engine alone. It is never shown, never written to a log, and never given to the interface. To run a model on your own computer instead, set <code>CONSTELLATE_MODEL_BASE_URL</code> to an OpenAI-compatible server such as Ollama or LM Studio.</p>
+      </div>
+    </li>
+  </ol>
+</section>
+
+<!-- ───────────── 04 Pipeline ───────────── -->
+<section class="section" id="pipeline">
+  <header class="section-head">
+    <p class="kicker">04 / What a run does</p>
+    <h2>Ten steps, each shown as it happens.</h2>
+    <p class="section-lede">Nothing is done twice: a finished download is not fetched again, an unchanged paper is not embedded again, and a described community is not described again.</p>
+  </header>
+
+  <div class="orbit" id="orbit">
+    <ol class="orbit-list">
+      <li data-title="Gather" data-text="Conference papers come from the conference's own site: NeurIPS, ICML, ICLR, CVPR, ICCV, ECCV, WACV, AISTATS and MLSys publish every accepted paper with its abstract. A date range comes from the arXiv API, one query per day, optionally restricted to categories. A conference without an official list falls back to arXiv papers whose comment names it, which is a partial sample.">Gather</li>
+      <li data-title="The embedding model" data-text="Its files are downloaded once and checked, on the first run only. A copy already in the Hugging Face cache on your computer is used from there instead.">Model files</li>
+      <li data-title="Embed" data-text="Title and abstract are embedded with Qwen3-Embedding-0.6B into 1,024 dimensions, on the graphics card when there is one: DirectML on Windows, Vulkan on Linux.">Embed</li>
+      <li data-title="Detect model-written abstracts" data-text="Each abstract is scored for wording of the kind language models produce, and papers above a threshold are tagged AI detected. This only happens once a detector has been trained on your computer.">Detect</li>
+      <li data-title="Filter" data-text="Whatever your settings leave out is removed: tagged papers, anything below orals or spotlights, or papers carrying chosen declaration flags.">Filter</li>
+      <li data-title="Similarity" data-text="Similarity between two papers is the cosine similarity of their embeddings, clipped at zero. By default the mean embedding is removed first, otherwise every pair of machine learning papers looks similar.">Similarity</li>
+      <li data-title="Communities" data-text="The papers are split into communities by the chosen method, spectral clustering by default. Each community is then split again into sub-communities, a set number of levels deep. A split is kept only if both halves are big enough and the cut is clean enough.">Communities</li>
+      <li data-title="Summarise" data-text="The embeddings of each community are averaged, and that mean is turned back into words: the terms that set the group apart, and the papers nearest to the mean. Similarity figures come with it.">Summarise</li>
+      <li data-title="Describe" data-text="With a language model's key set, the model writes a name and a description from those papers, within the most you accepted for it. Without a key, communities are named by their distinguishing terms.">Describe</li>
+      <li data-title="Write" data-text="The run is written to your data folder: a report in Markdown, the communities and the graph as JSON, and the centroids. They are plain files you can open with anything.">Write</li>
+    </ol>
+    <div class="orbit-detail" aria-live="polite">
+      <span class="orbit-n" id="orbit-n">01</span>
+      <h3 id="orbit-title">Gather</h3>
+      <p id="orbit-text"></p>
+      <div class="orbit-nav">
+        <button class="btn ghost small" id="orbit-prev" type="button">← Previous</button>
+        <button class="btn ghost small" id="orbit-next" type="button">Next →</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── 05 Private ───────────── -->
+<section class="section" id="private">
+  <header class="section-head">
+    <p class="kicker">05 / Yours</p>
+    <h2>Your computer. Your library.</h2>
+    <p class="section-lede">Constellate is a desktop app with no account and no server of its own. The library of papers, embeddings, PDFs and runs lives in one folder on your disk.</p>
+  </header>
+  <div class="grid-2">
+    <article class="card reveal">
+      <h3>What it connects to</h3>
+      <ul class="plain">
+        <li><b>Conference sites and arXiv</b> for papers and PDFs.</li>
+        <li><b>Hugging Face</b> for the embedding model, once.</li>
+        <li><b>The model provider you chose</b>, only if you set its key. Nothing leaves your computer for a model you run on it.</li>
+        <li><b>OpenReview</b>, only for pages you open in the reader.</li>
+        <li><b>frankfurter.dev</b> for the day's exchange rate, when your currency is not the US dollar.</li>
+      </ul>
+      <p class="note">Nothing about you or your library is sent anywhere.</p>
+    </article>
+    <article class="card reveal">
+      <h3>Built to be checked</h3>
+      <ul class="plain">
+        <li><b>Open source</b> under the MIT licence: a Rust engine, a Next.js interface, an Electron window.</li>
+        <li><b>Quotes are verified.</b> A model's statement is shown with the papers' words it rests on. Statements whose quotes are not found are dropped.</li>
+        <li><b>Costs come first.</b> Every model feature shows an estimate before anything is sent.</li>
+        <li><b>Checksums ship with every release</b>, a SHA-256 for every file.</li>
+      </ul>
+    </article>
+  </div>
+</section>
+
+<!-- ───────────── 06 Download ───────────── -->
+<section class="section" id="download">
+  <header class="section-head">
+    <p class="kicker">06 / Download</p>
+    <h2>Get Constellate <span id="dl-version" class="ver">0.2.2</span></h2>
+    <p class="section-lede" id="dl-detected">Free, and open source. Pick the file for your system.</p>
+  </header>
+
+  <div class="downloads">
+    <article class="dl" data-os="windows">
+      <span class="dl-badge">Your system</span>
+      <svg class="dl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5.5l8-1.1v7.1H3zM12.5 4.2L21 3v8.5h-8.5zM3 12.5h8v7.1l-8-1.1zM12.5 12.5H21V21l-8.5-1.2z" fill="currentColor" stroke="none"/></svg>
+      <h3>Windows</h3>
+      <p>Windows 10 or 11, 64-bit. Run the installer and the app opens at once.</p>
+      <a class="btn solid" data-asset="win" href="https://github.com/Patchoulis/Constellate/releases/download/v0.2.2/Constellate-Setup-0.2.2.exe">Download installer <small data-size="win">147 MB</small></a>
+      <a class="sum" data-sum="win" href="https://github.com/Patchoulis/Constellate/releases/download/v0.2.2/Constellate-Setup-0.2.2.exe.sha256">SHA-256</a>
+    </article>
+
+    <article class="dl" data-os="linux">
+      <span class="dl-badge">Your system</span>
+      <svg class="dl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3c-2 0-3 1.7-3 4 0 1.5-.6 2.6-1.6 4.100C6.2 13 5 15 5 17c0 1 .5 1.5 1 1.5.700 0 1-.5 1.5-.5.7 0 1 1.5 2.5 2 1.2.4 2.8.4 4 0 1.5-.5 1.8-2 2.5-2 .5 0 .8.5 1.5.5.5 0 1-.5 1-1.5 0-2-1.2-4-2.4-5.900C15.6 9.6 15 8.5 15 7c0-2.3-1-4-3-4z"/><circle cx="10.6" cy="7.2" r=".6" fill="currentColor"/><circle cx="13.4" cy="7.2" r=".6" fill="currentColor"/></svg>
+      <h3>Linux · AppImage</h3>
+      <p>Any 64-bit distribution with glibc 2.38 or newer. Make it executable, then run it.</p>
+      <a class="btn solid" data-asset="appimage" href="https://github.com/Patchoulis/Constellate/releases/download/v0.2.2/Constellate-0.2.2-x86_64.AppImage">Download AppImage <small data-size="appimage">156 MB</small></a>
+      <a class="sum" data-sum="appimage" href="https://github.com/Patchoulis/Constellate/releases/download/v0.2.2/Constellate-0.2.2-x86_64.AppImage.sha256">SHA-256</a>
+    </article>
+
+    <article class="dl" data-os="linux">
+      <span class="dl-badge">Your system</span>
+      <svg class="dl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.500v9L12 21l-8-4.500v-9zM12 12l8-4.500M12 12v9M12 12L4 7.5"/></svg>
+      <h3>Linux · .deb</h3>
+      <p>Debian 13, Ubuntu 24.04 or later. Install with <code>sudo apt install ./Constellate-*.deb</code></p>
+      <a class="btn solid" data-asset="deb" href="https://github.com/Patchoulis/Constellate/releases/download/v0.2.2/Constellate-0.2.2-amd64.deb">Download .deb <small data-size="deb">123 MB</small></a>
+      <a class="sum" data-sum="deb" href="https://github.com/Patchoulis/Constellate/releases/download/v0.2.2/Constellate-0.2.2-amd64.deb.sha256">SHA-256</a>
+    </article>
+
+    <article class="dl" data-os="mac source" id="source">
+      <span class="dl-badge">Your system</span>
+      <svg class="dl-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8l-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/></svg>
+      <h3>Build from source</h3>
+      <p>Any platform, macOS included. Needs Node 22 or newer, git and Rust.</p>
+      <div class="code" data-copy><pre><code>git clone https://github.com/Patchoulis/Constellate
+cd Constellate
+npm run setup
+npm run app</code></pre></div>
+    </article>
+  </div>
+
+  <p class="dl-foot">
+    The embedding model runs on any graphics card (DirectML on Windows, Vulkan on Linux) and on the processor without one.
+    <a href="https://github.com/Patchoulis/Constellate/releases" rel="noopener">All releases and checksums</a> ·
+    <a href="https://github.com/Patchoulis/Constellate/blob/main/CHANGELOG.md" rel="noopener">Changelog</a>
+  </p>
+</section>
+
+<!-- ───────────── FAQ ───────────── -->
+<section class="section" id="faq">
+  <header class="section-head">
+    <p class="kicker">07 / Questions</p>
+    <h2>Good to know.</h2>
+  </header>
+  <div class="faq">
+    <details>
+      <summary>Do I need an API key?</summary>
+      <p>No. Without one, everything except the written parts works: gathering, embedding, the graph, communities named by their distinguishing terms, the reader, and passage search. A key adds names, descriptions, overviews, answers and the other model features.</p>
+    </details>
+    <details>
+      <summary>Do I need a graphics card?</summary>
+      <p>No, but it helps. With one, about a thousand papers are embedded a minute. Without one the processor is used: allow about a minute per hundred papers. Papers already embedded are never embedded again.</p>
+    </details>
+    <details>
+      <summary>Which conferences are supported?</summary>
+      <p>NeurIPS, ICML, ICLR, CVPR, ICCV, ECCV, WACV, AISTATS and MLSys have official lists with every accepted paper. Others, such as AAAI, IJCAI, UAI, COLT, KDD and SIGIR, are found through arXiv comments, which is a partial sample. You can also run any date range of arXiv, in any categories.</p>
+    </details>
+    <details>
+      <summary>Where is my data, and how do I move it?</summary>
+      <p>On Windows in <code>%LOCALAPPDATA%\Constellate\data</code>, on Linux in <code>~/.local/share/constellate/data</code>. To use another folder, set <code>CONSTELLATE_DATA</code> to it before starting the app. It should be a folder nothing syncs, because the library is a database that is open while the app runs.</p>
+    </details>
+    <details>
+      <summary>Does "AI detected" mean the paper was written by AI?</summary>
+      <p>No. It means the abstract is worded the way the models the classifier was trained against write. It is an estimate from word choice, and it is not evidence about any one author. Nothing is tagged at all until you train a detector on your computer.</p>
+    </details>
+    <details>
+      <summary>How do I uninstall it?</summary>
+      <p>On Windows: Settings, Apps, Installed apps, Constellate, Uninstall. The uninstaller asks whether to also remove the model and your library. On Linux, delete the AppImage or run <code>sudo apt remove constellate</code>, and delete <code>~/.local/share/constellate</code> to remove your data too.</p>
+    </details>
+  </div>
+</section>
+
+<section class="closing">
+  <img src="assets/icon.svg" alt="" width="72" height="72">
+  <h2>Find your corner of the sky.</h2>
+  <div class="hero-actions">
+    <a class="btn solid big" href="#download">Download Constellate</a>
+    <a class="btn ghost big" href="https://github.com/Patchoulis/Constellate" rel="noopener">View the source</a>
+  </div>
+</section>
+
+</main>
+
+<footer class="footer">
+  <div>
+    <a class="brand" href="#top"><img src="assets/icon.svg" alt="" width="22" height="22"><span>Constellate</span></a>
+    <p>Open source under the MIT licence. Icon orbits from Tabler Icons, MIT.</p>
+  </div>
+  <nav aria-label="Project links">
+    <a href="https://github.com/Patchoulis/Constellate" rel="noopener">Source</a>
+    <a href="https://github.com/Patchoulis/Constellate/releases" rel="noopener">Releases</a>
+    <a href="https://github.com/Patchoulis/Constellate/issues" rel="noopener">Issues</a>
+    <a href="https://github.com/Patchoulis/Constellate/blob/main/SECURITY.md" rel="noopener">Security</a>
+  </nav>
+</footer>
+
+<dialog class="lightbox" id="lightbox" aria-label="Enlarged screenshot">
+  <button class="lightbox-close" type="button" aria-label="Close">×</button>
+  <img alt="">
+</dialog>
+
+<script src="script.js" defer></script>
+</body>
+</html>
