@@ -13,8 +13,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   On a phone or a tablet the page scrolls freely.
 - A nebula is stirred when the pointer comes into it and again when it leaves: its gas and its stars swing round
   and settle.
-- The star at the end of the page is alive: its surface boils, its corona flickers, arches of gas rise from its
-  edge and fall back, and now and then a flare blazes and sparks are thrown clear.
+- The star at the end of the page is alive: its surface boils and never looks the same twice.
 
 ### Changed
 
@@ -22,7 +21,7 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   and getting the insight out of a conference quickly. How it is built is left to the section on what a run does.
 - The guide shows one step at a time.
 - A constellation forms in about half a second.
-- The star is half the size it was, and its two moons are rough, cratered rock that turns as it goes round.
+- The star is half the size it was, and its two moons are knobbly lumps of rough, cratered rock that turn as they go round.
 - The questions are headed "FAQ".
 
 ## [0.1.1] - 2026-11-28
