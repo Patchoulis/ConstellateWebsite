@@ -5,6 +5,14 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.15] - 2026-11-28
+
+### Fixed
+
+- Dragging the scrollbar made the page jump about: whenever the drag paused, the page set off for the nearest
+  section and was then pulled back. It now follows the scrollbar while it is held, and settles on a section once
+  it is let go.
+
 ## [0.1.14] - 2026-11-28
 
 ### Fixed
@@ -219,7 +227,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.14...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.15...HEAD
+[0.1.15]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.15
 [0.1.14]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.14
 [0.1.13]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.13
 [0.1.12]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.12
