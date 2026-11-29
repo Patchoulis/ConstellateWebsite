@@ -5,6 +5,20 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-11-28
+
+### Added
+
+- On a phone, every section is fitted to the screen and scrolling settles on one. Rows of panels (the three ideas,
+  the two notes on privacy, the downloads) are swiped sideways, and the steps of a run are a row of chips.
+
+### Fixed
+
+- The nebulae came out striped and smeared on phones, whose graphics cards work with fewer digits than a
+  computer's: the gas is now worked out in a way that comes out the same on both.
+- After a touch, the sky went on behaving as if the finger were still there.
+- On a narrow screen the nebulae and their stars sat half off the sides. They are inside it now, and drawn sharper.
+
 ## [0.1.10] - 2026-11-28
 
 ### Changed
@@ -182,7 +196,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.10...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.11...HEAD
+[0.1.11]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.11
 [0.1.10]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.10
 [0.1.9]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.9
 [0.1.8]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.8

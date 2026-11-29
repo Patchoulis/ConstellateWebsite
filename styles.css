@@ -1925,3 +1925,161 @@ html[data-tier="still"] #gas {
 		display: none;
 	}
 }
+
+/* ── A phone: every section fitted to the screen, so that scrolling can settle on one. Rows of panels are swiped
+   sideways instead of stacked, and the steps of a run are a row of chips. ── */
+@media (max-width: 860px) {
+	:root {
+		--bar: 88px;
+		--screen: calc(100vh - var(--bar));
+	}
+	@supports (height: 100svh) {
+		:root {
+			--screen: calc(100svh - var(--bar));
+		}
+	}
+	html {
+		scroll-snap-type: y proximity;
+		scroll-padding-top: var(--bar);
+	}
+	.hero {
+		padding-top: 0;
+		padding-bottom: 8vh;
+	}
+	.hero-inner {
+		min-height: var(--screen);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		padding: 20px 0;
+		scroll-snap-align: start;
+	}
+	.window.hero-shot {
+		margin-top: 0;
+		scroll-snap-align: center;
+	}
+	.section,
+	.closing {
+		min-height: var(--screen);
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		padding: 26px 20px;
+		scroll-margin-top: 0;
+		scroll-snap-align: start;
+	}
+	.closing {
+		align-items: center;
+	}
+	.section-head {
+		margin-bottom: 18px;
+	}
+	.kicker {
+		margin-bottom: 10px;
+	}
+	.section h2 {
+		font-size: clamp(24px, 7vw, 32px);
+	}
+	.section-lede {
+		font-size: 15px;
+		margin-top: 10px;
+	}
+	/* a row of panels, one at a time, the next one showing at the edge */
+	.trio,
+	.grid-2,
+	.downloads {
+		display: flex;
+		gap: 0;
+		border: 0;
+		margin: 0 -20px;
+		padding: 0 20px;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		scroll-padding: 0 20px;
+		scrollbar-width: none;
+		-webkit-overflow-scrolling: touch;
+	}
+	.trio::-webkit-scrollbar,
+	.grid-2::-webkit-scrollbar,
+	.downloads::-webkit-scrollbar,
+	.orbit-list::-webkit-scrollbar {
+		display: none;
+	}
+	.trio .card,
+	.grid-2 .card,
+	.downloads .dl {
+		flex: 0 0 86%;
+		border: 1px solid var(--line);
+		margin-right: -1px;
+		scroll-snap-align: start;
+	}
+	/* the steps of a run: chips in a row, the step itself below */
+	.orbit-list {
+		display: flex;
+		grid-template-columns: none;
+		gap: 4px;
+		padding: 6px;
+		overflow-x: auto;
+		scrollbar-width: none;
+		scroll-snap-type: x proximity;
+	}
+	.orbit-list li {
+		flex: none;
+		scroll-snap-align: start;
+	}
+	.orbit-detail {
+		padding: 20px;
+	}
+	.orbit-n {
+		font-size: 34px;
+	}
+	.orbit-detail h3 {
+		font-size: 21px;
+		margin: 8px 0;
+	}
+	.orbit-detail p {
+		font-size: 15px;
+	}
+	.orbit-nav {
+		padding-top: 16px;
+	}
+	/* a feature: its picture, then a few lines */
+	.panel {
+		gap: 14px;
+	}
+	.panel-text h3 {
+		font-size: 20px;
+		margin-bottom: 0;
+	}
+	.panel-text > p {
+		font-size: 15px;
+	}
+	.panel-text ul {
+		font-size: 14px;
+		gap: 6px;
+	}
+	.explorer .window.inset {
+		display: none;
+	}
+	.step-tabs {
+		margin-bottom: 16px;
+	}
+	.step-tab {
+		padding: 6px 10px 6px 6px;
+		font-size: 12px;
+	}
+	.steps.js .step-body p {
+		font-size: 15px;
+	}
+	.steps.js .step-shots img {
+		max-height: 30vh;
+	}
+	.faq summary {
+		padding-top: 13px;
+		padding-bottom: 13px;
+	}
+	.dl p {
+		flex: none;
+	}
+}
