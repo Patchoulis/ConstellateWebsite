@@ -2083,3 +2083,28 @@ html[data-tier="still"] #gas {
 		flex: none;
 	}
 }
+
+/* ── Sections with tabs keep their heading where it is, whatever is shown beneath: they are laid out from the top
+   rather than centred, so that choosing a taller or shorter tab moves nothing above it ── */
+@media (min-width: 1021px) and (min-height: 640px) and (hover: hover) {
+	#features,
+	#guide,
+	#pipeline {
+		justify-content: flex-start;
+		padding-top: clamp(36px, 9vh, 96px);
+	}
+}
+@media (max-width: 860px) {
+	#features,
+	#guide,
+	#pipeline {
+		justify-content: flex-start;
+		padding-top: 30px;
+	}
+}
+.step-tab:focus-visible,
+.tab:focus-visible {
+	outline: 1px solid var(--star);
+	outline-offset: 1px;
+	border-radius: 2px;
+}
