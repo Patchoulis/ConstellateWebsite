@@ -624,9 +624,10 @@
 		return picture;
 	}
 
-	// Smooth noise and noise laid over itself at finer scales, for both shaders.
+	// Smooth noise and noise laid over itself at finer scales. The hash takes no sine of a large number: a phone's
+	// graphics card keeps fewer digits than a computer's, and such a hash comes out as stripes on it.
 	const NOISE = `
-float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x),f.y);}
 float billow(vec2 p){float s=0.,w=.5;for(int i=0;i<4;i++){s+=w*noise(p);p=p*2.03+vec2(11.7,5.3);w*=.5;}return s/.9375;}`;
@@ -649,7 +650,7 @@ void main(){
  if(body<.02){gl_FragColor=vec4(0.);return;}
  vec2 q=p;float cleared=0.,rush=0.;
  for(int i=0;i<12;i++){vec2 d=p-uTrail[i].xy;float age=uTrail[i].z;
-  float rag=.5+noise(p/(uDot*24.)+vec2(uTime*.3,float(i)*3.7));
+  float rag=.5+noise(p/(uDot*24.)+vec2(mod(uTime*.3,61.),float(i)*3.7));
   float g=exp(-dot(d,d)/(1500.*uDot*uDot*rag))*(1.-age);
   float f=exp(-3.*age)*cos(5.*age);
   float turn=(noise(p/(uDot*70.)+7.3)-.5)*1.8;
@@ -742,7 +743,8 @@ void main(){
 			const box = canvas.getBoundingClientRect();
 			width = box.width;
 			height = box.height;
-			ratio = Math.min(devicePixelRatio || 1, 1.5);
+			// a small screen has few dots to draw, so it can have them all the sharper
+			ratio = Math.min(devicePixelRatio || 1, width < 700 ? 2 : 1.5);
 			canvas.width = Math.round(width * ratio);
 			canvas.height = Math.round(height * ratio);
 			seed = 20261128;
@@ -760,7 +762,7 @@ void main(){
 			for (let i = 0; i < count; i++) {
 				const side = i % 2 ? 1 : -1;
 				const row = Math.floor(i / 2) / Math.ceil(count / 2);
-				const x = width / 2 + side * width * (narrow ? 0.36 + random() * 0.16 : 0.31 + random() * 0.17);
+				const x = width / 2 + side * width * (narrow ? 0.2 + random() * 0.17 : 0.31 + random() * 0.17);
 				const y = height * (0.06 + row * 0.6 + random() * 0.1);
 				const reach = scale * (0.07 + random() * 0.05);
 				// a cloud is several lobes of different sizes, strewn along a line that leans its own way
@@ -831,7 +833,7 @@ void main(){
 			}
 			if (gas) {
 				// the gas is soft, so half the screen's dots are plenty for it, and fewer on a device with less to spare
-				const across = Math.min(960, Math.max(2, Math.round(width * [0.34, 0.42, 0.5][power])));
+				const across = Math.min(960, Math.max(Math.min(300, Math.round(width)), Math.round(width * [0.34, 0.42, 0.5][power])));
 				gas.size(across, Math.max(2, Math.round((height * across) / width)));
 				lobes = new Float32Array(21).fill(-9);
 				nebulae
@@ -1214,6 +1216,11 @@ void main(){
 			ripples.push({ x: event.clientX - box.left, y: event.clientY - box.top, born: clock });
 			if (ripples.length > 4) ripples.shift();
 		});
+		for (const kind of ["pointerup", "pointercancel"]) {
+			hero.addEventListener(kind, (event) => {
+				if (event.pointerType !== "mouse") pointer.on = false;
+			});
+		}
 		hero.addEventListener("pointerleave", () => {
 			pointer.on = false;
 		});
