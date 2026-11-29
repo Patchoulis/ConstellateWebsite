@@ -635,7 +635,7 @@ float billow(vec2 p){float s=0.,w=.5;for(int i=0;i<4;i++){s+=w*noise(p);p=p*2.03
 	// The nebulae: billowing gas bent into wisps, thick where a nebula is and gone beyond it, with lanes of dust;
 	// warm where it is dense and sea-green where it thins. It churns slowly. And it parts for the pointer: each
 	// place the pointer has just been clears a little of the gas, ragged at its edge, and once the pointer has gone the gas
-	// rushes back in, past where it was, before it comes to rest (uTrail: where, and how long ago; uPush: which way).
+	// closes in again, evenly, with no rushing past its place (uTrail: where, and how long ago; uPush: which way).
 	const GAS = `
 #define GRAIN 230.
 #define FLOOR .34
@@ -648,14 +648,14 @@ void main(){
  for(int i=0;i<7;i++){vec2 d=p-uNebula[i].xy;body+=exp(-dot(d,d)/(uNebula[i].z*uNebula[i].z));}
  body=min(body,1.);
  if(body<.02){gl_FragColor=vec4(0.);return;}
- vec2 q=p;float cleared=0.,rush=0.;
+ vec2 q=p;float cleared=0.;
  for(int i=0;i<12;i++){vec2 d=p-uTrail[i].xy;float age=uTrail[i].z;
-  float rag=.5+noise(p/(uDot*24.)+vec2(mod(uTime*.3,61.),float(i)*3.7));
+  float rag=.5+noise(p/(uDot*24.)+vec2(abs(mod(uTime*.3,122.)-61.),float(i)*3.7));
   float g=exp(-dot(d,d)/(1500.*uDot*uDot*rag))*(1.-age);
-  float f=exp(-3.*age)*cos(5.*age);
+  float f=(1.-age)*(1.-age);
   float turn=(noise(p/(uDot*70.)+7.3)-.5)*1.8;
   vec2 s=vec2(d.x*cos(turn)-d.y*sin(turn),d.x*sin(turn)+d.y*cos(turn));
-  q-=(s*.45+uPush[i]*uDot*7.)*g*f;cleared+=g*max(f,0.);rush+=g*max(-f,0.);}
+  q-=(s*.45+uPush[i]*uDot*7.)*g*f;cleared+=g*f;}
  float t=uTime*.02;
  vec2 u=q/(uDot*GRAIN);
  vec2 bend=vec2(billow(u+vec2(1.7,9.2)+t),billow(u+vec2(8.3,2.8)-t));
@@ -663,7 +663,7 @@ void main(){
  float threads=1.-abs(2.*billow(u*2.1+3.1*bend.yx)-1.);
  float dust=billow(u*1.4+20.+2.*bend.x);
  float thick=max(0.,gas-FLOOR)*GAIN*(.55+.75*threads*threads)*pow(body,1.25)*clamp((dust-.3)*3.4,0.,1.);
- thick=min(thick*(1.+1.1*rush),1.)*(1.-min(cleared*.85,.86));
+ thick=min(thick,1.)*(1.-min(cleared*.85,.86));
  float warm=clamp((gas-.42)*3.+(bend.x-.5)*1.4,0.,1.);
  vec3 tint=mix(vec3(.38,.69,.73),vec3(.91,.66,.41),warm)+vec3(.09,.2,.3)*thick*thick*warm;
  float a=min(CAP,thick*.3);
@@ -1027,7 +1027,7 @@ void main(){
 				if (tier === "full") {
 					// each place the pointer has lately been clears the gas a little and lets it close in again, and the place
 					// it rests at stays clear for as long as it is there
-					for (const spot of trail) spot.age += step / 1.6;
+					for (const spot of trail) spot.age += step / 2.2;
 					while (trail.length && trail[0].age >= 1) trail.shift();
 					const head = trail[trail.length - 1];
 					if (moved > 0.5 && moved < 400 && (!head || Math.hypot(pointer.x - head.x, pointer.y - head.y) > 16)) {

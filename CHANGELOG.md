@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.12] - 2026-11-28
+
+### Fixed
+
+- When the pointer left a nebula, most of all after resting on it, the gas flared and wobbled for a moment before
+  it settled. It now closes in evenly.
+
 ## [0.1.11] - 2026-11-28
 
 ### Added
@@ -196,7 +203,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.11...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.12...HEAD
+[0.1.12]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.12
 [0.1.11]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.11
 [0.1.10]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.10
 [0.1.9]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.9
