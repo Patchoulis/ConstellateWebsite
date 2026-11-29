@@ -5,6 +5,15 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.14] - 2026-11-28
+
+### Fixed
+
+- On a trackpad, anything more than the lightest swipe carried the page past several sections. One swipe now moves
+  it one section, however long the swipe coasts; swipe again to go on.
+- Scrolling down a section taller than the window now comes to rest at its end, rather than running on into the
+  next one.
+
 ## [0.1.13] - 2026-11-28
 
 ### Fixed
@@ -210,7 +219,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.13...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.14...HEAD
+[0.1.14]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.14
 [0.1.13]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.13
 [0.1.12]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.12
 [0.1.11]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.11
