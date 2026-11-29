@@ -558,34 +558,49 @@
 			{ passive: false },
 		);
 		// the keyboard, the scrollbar and links: once the page has stopped away from a section, it settles on one
+		// whether the scrollbar is held: the page is then the reader's to place, and settles once they let go
+		let held = false;
+		const settleSoon = () => {
+			clearTimeout(settle);
+			if (!snaps.matches || reduced || gliding || held) return;
+			settle = setTimeout(() => {
+				if (gliding || held || lightboxOpen()) return;
+				if (performance.now() < hushed) {
+					from = scrollY;
+					return;
+				}
+				const all = stops();
+				const way = Math.sign(scrollY - from) || 1;
+				if (inside(all, way) || atEnd(all)) {
+					from = scrollY;
+					return;
+				}
+				const at = here(all);
+				let next = at;
+				// a little way out of a section is enough to go on to the next
+				if (Math.sign(all[at].at - scrollY) !== way && Math.abs(scrollY - from) > innerHeight * 0.04) next = at + way;
+				next = Math.max(0, Math.min(all.length - 1, next));
+				from = all[next].at;
+				glide(all[next].at);
+			}, 130);
+		};
+		addEventListener("scroll", settleSoon, { passive: true });
 		addEventListener(
-			"scroll",
-			() => {
-				if (!snaps.matches || reduced || gliding) return;
-				clearTimeout(settle);
-				settle = setTimeout(() => {
-					if (gliding || lightboxOpen()) return;
-					if (performance.now() < hushed) {
-						from = scrollY;
-						return;
-					}
-					const all = stops();
-					const way = Math.sign(scrollY - from) || 1;
-					if (inside(all, way) || atEnd(all)) {
-						from = scrollY;
-						return;
-					}
-					const at = here(all);
-					let next = at;
-					// a little way out of a section is enough to go on to the next
-					if (Math.sign(all[at].at - scrollY) !== way && Math.abs(scrollY - from) > innerHeight * 0.04) next = at + way;
-					next = Math.max(0, Math.min(all.length - 1, next));
-					from = all[next].at;
-					glide(all[next].at);
-				}, 130);
+			"pointerdown",
+			(event) => {
+				// pressed beside the page rather than on it: on the scrollbar
+				if (event.pointerType !== "touch" && event.clientX >= document.documentElement.clientWidth) held = true;
 			},
-			{ passive: true },
+			true,
 		);
+		const letGo = () => {
+			if (!held) return;
+			held = false;
+			settleSoon();
+		};
+		for (const kind of ["pointerup", "pointercancel", "mouseup", "blur"]) addEventListener(kind, letGo, true);
+		// a browser that does not say when the scrollbar is let go: the pointer moving with no button down says so
+		addEventListener("pointermove", (event) => held && event.buttons === 0 && letGo(), { passive: true });
 		for (const kind of ["pointerdown", "keydown", "touchstart"]) addEventListener(kind, halt, { passive: true });
 		addEventListener(
 			"click",
