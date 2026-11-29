@@ -348,6 +348,47 @@
 		let heading = 0;
 		let more = 0;
 		let retargeted = 0;
+		// a trackpad: one swipe is a long run of small turns that goes on after the fingers have left, and it is worth
+		// one section however long it runs. When the wheel last turned, until when it is taken for a trackpad, and of
+		// the swipe under way: when it began, which way, its strongest turn, its weakest since, how many turns in a row
+		// have been stronger again, whether it has moved the page a section, or scrolled within a tall one.
+		let last = 0;
+		let smooth = 0;
+		let begun = 0;
+		let course = 0;
+		let peak = 0;
+		let floor = 0;
+		let rises = 0;
+		let spent = false;
+		let roamed = false;
+		/** Takes in one turn of the wheel, and says whether a new swipe begins with it. */
+		function swipe(now, size, way) {
+			const idle = now - last > 180;
+			const back = way !== 0 && way === -course && size >= 4;
+			let again = false;
+			if (size >= peak && (floor > peak * 0.6 || now - begun < 350)) {
+				// still gathering speed
+				peak = size;
+				floor = size;
+				rises = 0;
+			} else {
+				// it had been dying away, and is now clearly stronger, twice running: the fingers are back
+				floor = Math.min(floor, size);
+				rises = size > floor * 3 + 15 ? rises + 1 : 0;
+				again = rises >= 2 && now - begun >= 350;
+			}
+			last = now;
+			if (!idle && !back && !again) return false;
+			begun = now;
+			course = way;
+			peak = size;
+			floor = size;
+			rises = 0;
+			spent = false;
+			roamed = false;
+			turned = 0;
+			return true;
+		}
 		/** Where the page can rest: the top of each section, and the picture of the app in the middle of the screen. */
 		const stops = () => {
 			const most = document.documentElement.scrollHeight - innerHeight;
@@ -395,15 +436,20 @@
 			for (let i = 1; i < all.length; i++) if (Math.abs(all[i].at - scrollY) < Math.abs(all[nearest].at - scrollY)) nearest = i;
 			return nearest;
 		};
-		const inside = (all, way) => {
-			// within a section taller than the screen, the page scrolls as usual until its end comes into view
+		/** Within a section taller than the screen: how far the page may scroll on that way, to its end or its top. */
+		const bound = (all, way) => {
 			for (const stop of all) {
 				if (!stop.tall) continue;
 				const end = stop.at + stop.tall - (innerHeight - BAR);
-				if (way > 0 ? scrollY >= stop.at - 2 && scrollY < end - 2 : scrollY > stop.at + 2 && scrollY <= end + 2) return true;
+				if (way > 0 ? scrollY >= stop.at - 2 && scrollY < end - 2 : scrollY > stop.at + 2 && scrollY <= end + 2)
+					return way > 0 ? end : stop.at;
 			}
-			return false;
+			return null;
 		};
+		// within a section taller than the screen, the page scrolls as usual until its end comes into view
+		const inside = (all, way) => bound(all, way) !== null;
+		/** Whether the page rests at the end of a section taller than the screen, which is a place to rest too. */
+		const atEnd = (all) => all.some((stop) => stop.tall && Math.abs(stop.at + stop.tall - (innerHeight - BAR) - scrollY) <= 3);
 		// the wheel: as soon as it turns, the page sets off for the next section in that direction
 		addEventListener(
 			"wheel",
@@ -411,6 +457,63 @@
 				if (!snaps.matches || reduced || event.ctrlKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
 				if (lightboxOpen()) return;
 				const now = performance.now();
+				const size = Math.abs(event.deltaY);
+				// a mouse's wheel turns by whole notches; anything finer is a trackpad, or a wheel that behaves like one
+				const notch =
+					event.deltaMode !== 0 ||
+					(size >= 50 && (typeof event.wheelDeltaY !== "number" || event.wheelDeltaY === 0 || event.wheelDeltaY % 120 === 0));
+				if (!notch) smooth = now + 1500;
+				const fresh = swipe(now, size, Math.sign(event.deltaY));
+				if (now < smooth) {
+					const way = Math.sign(event.deltaY);
+					if (!way) return;
+					if (gliding) {
+						event.preventDefault();
+						if (!fresh) return;
+						// a second swipe while the page is on its way: on to the section after, or back
+						const known = stops();
+						const onward = Math.max(0, Math.min(known.length - 1, aim + way));
+						spent = true;
+						if (onward !== aim) {
+							aim = onward;
+							heading = way;
+							glide(known[aim].at);
+						}
+						return;
+					}
+					// what is left of a swipe that has done its work moves nothing more
+					if (spent) {
+						event.preventDefault();
+						return;
+					}
+					const all = stops();
+					const limit = bound(all, way);
+					if (limit !== null) {
+						// within a tall section the page scrolls as it would anywhere, but no further than its end
+						roamed = true;
+						if (way > 0 ? scrollY + event.deltaY >= limit : scrollY + event.deltaY <= limit) {
+							event.preventDefault();
+							spent = true;
+							from = limit;
+							scrollTo({ top: limit, behavior: "instant" });
+						}
+						return;
+					}
+					event.preventDefault();
+					if (roamed) return;
+					turned += event.deltaY;
+					if (Math.abs(turned) < 8) return;
+					turned = 0;
+					spent = true;
+					const at = here(all);
+					let next = at;
+					if (Math.abs(all[at].at - scrollY) < 6 || Math.sign(all[at].at - scrollY) !== way) next = at + way;
+					next = Math.max(0, Math.min(all.length - 1, next));
+					aim = next;
+					heading = way;
+					glide(all[next].at);
+					return;
+				}
 				if (gliding) {
 					// the wheel is still being turned: the page carries on to the section after, or turns back
 					event.preventDefault();
@@ -468,7 +571,7 @@
 					}
 					const all = stops();
 					const way = Math.sign(scrollY - from) || 1;
-					if (inside(all, way)) {
+					if (inside(all, way) || atEnd(all)) {
 						from = scrollY;
 						return;
 					}
