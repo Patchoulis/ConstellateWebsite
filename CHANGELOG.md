@@ -5,6 +5,13 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-11-28
+
+### Fixed
+
+- Clicking through the steps of the guide, the features or the steps of a run could send the page off to another
+  section. Choosing one now leaves the page where it is, and the heading above stays put whatever is shown.
+
 ## [0.1.12] - 2026-11-28
 
 ### Fixed
@@ -203,7 +210,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.12...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.13...HEAD
+[0.1.13]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.13
 [0.1.12]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.12
 [0.1.11]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.11
 [0.1.10]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.10

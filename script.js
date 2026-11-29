@@ -113,6 +113,13 @@
 	markDetected();
 	latestRelease();
 
+	/** Brings `tab` into view within its row when the row scrolls sideways (a phone). The page itself is never scrolled. */
+	function showInRow(tab, row) {
+		if (row.scrollWidth <= row.clientWidth + 1) return;
+		const left = tab.offsetLeft - row.offsetLeft - (row.clientWidth - tab.offsetWidth) / 2;
+		row.scrollTo({ left: Math.max(0, left), behavior: reduced ? "auto" : "smooth" });
+	}
+
 	/* ───────── Nav ───────── */
 	const nav = $("#nav");
 	const onScroll = () => nav.classList.toggle("scrolled", scrollY > 12);
@@ -167,13 +174,7 @@
 				tab.tabIndex = on ? 0 : -1;
 				panels[i].hidden = !on;
 			});
-			if (byUser) {
-				tabs[index].scrollIntoView({ block: "nearest", inline: "nearest" });
-				// keep the picture in view when the list is taller than the window allows
-				const top = explorer.getBoundingClientRect().top;
-				if (top < 0 && matchMedia("(min-width: 861px)").matches)
-					scrollTo({ top: scrollY + top - 84, behavior: reduced ? "auto" : "smooth" });
-			}
+			if (byUser) showInRow(tabs[index], list);
 		}
 		list.addEventListener("keydown", (event) => {
 			const at = tabs.indexOf(document.activeElement);
@@ -223,7 +224,7 @@
 				tabs[i].setAttribute("aria-selected", String(i === index));
 				tabs[i].tabIndex = i === index ? 0 : -1;
 			});
-			if (chosen) tabs[index].scrollIntoView({ block: "nearest", inline: "nearest" });
+			if (chosen) showInRow(tabs[index], row);
 		}
 		row.addEventListener("keydown", (event) => {
 			const at = tabs.indexOf(document.activeElement);
@@ -340,6 +341,8 @@
 		let turned = 0;
 		let settle = 0;
 		let from = scrollY;
+		// until when the page is left where it is: a click may change what a section shows, and so its height
+		let hushed = 0;
 		// where a glide is going (which stop, and which way), and how much more the wheel has turned since it set off
 		let aim = 0;
 		let heading = 0;
@@ -459,6 +462,10 @@
 				clearTimeout(settle);
 				settle = setTimeout(() => {
 					if (gliding || lightboxOpen()) return;
+					if (performance.now() < hushed) {
+						from = scrollY;
+						return;
+					}
 					const all = stops();
 					const way = Math.sign(scrollY - from) || 1;
 					if (inside(all, way)) {
@@ -477,6 +484,14 @@
 			{ passive: true },
 		);
 		for (const kind of ["pointerdown", "keydown", "touchstart"]) addEventListener(kind, halt, { passive: true });
+		addEventListener(
+			"click",
+			(event) => {
+				// a link to another part of the page is the one click that is meant to move it
+				if (!event.target.closest('a[href^="#"]')) hushed = performance.now() + 700;
+			},
+			true,
+		);
 	}
 	function lightboxOpen() {
 		const box = $("#lightbox");
