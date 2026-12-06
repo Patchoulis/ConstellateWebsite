@@ -5,6 +5,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.16] - 2026-12-06
+
 ### Added
 
 - A link to the site pasted into a chat, a post or a message now shows a proper preview: the title, a line about
@@ -233,7 +235,8 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - The download links move on by themselves: the published site is built with the newest release of Constellate,
   checked again every day, and the page asks GitHub for the newest release when it is opened.
 
-[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.15...HEAD
+[Unreleased]: https://github.com/Patchoulis/ConstellateWebsite/compare/v0.1.16...HEAD
+[0.1.16]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.16
 [0.1.15]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.15
 [0.1.14]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.14
 [0.1.13]: https://github.com/Patchoulis/ConstellateWebsite/releases/tag/v0.1.13
