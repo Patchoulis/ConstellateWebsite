@@ -5,6 +5,12 @@ and versions follow [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- A link to the site pasted into a chat, a post or a message now shows a proper preview: the title, a line about
+  what Constellate does, and a picture of the map made for the purpose.
+- The site is at its own address, https://constellate.patchoulis.ca.
+
 ## [0.1.15] - 2026-11-28
 
 ### Fixed
