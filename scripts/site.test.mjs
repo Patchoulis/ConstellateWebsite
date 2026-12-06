@@ -107,3 +107,32 @@ test("the shaders name nothing by a word the shading language keeps for itself",
 		[],
 	);
 });
+
+test("a preview that another app could not draw is found", () => {
+	const page = real();
+	page.html = page.html
+		.replace(/<meta property="og:title"[^>]*>/, "")
+		.replace(/(<meta property="og:image" content=")[^"]*/, "$1assets/social.jpg")
+		.replace(/(<meta name="twitter:image" content=")[^"]*/, "$1https://constellate.patchoulis.ca/assets/missing.jpg");
+	const found = problems(page);
+	assert.equal(
+		found.some((problem) => problem.includes("the page has no og:title")),
+		true,
+	);
+	assert.equal(
+		found.some((problem) => problem.includes("og:image is assets/social.jpg: a preview needs the whole address")),
+		true,
+	);
+	assert.equal(
+		found.some((problem) => problem.includes("twitter:image names assets/missing.jpg, which is not in the repository")),
+		true,
+	);
+});
+
+test("the page's own address in its head is not taken for something loaded from another site", () => {
+	assert.equal(
+		problems(real()).some((problem) => problem.includes("from another site")),
+		false,
+	);
+	assert.equal(real().html.includes('<link rel="canonical" href="https://constellate.patchoulis.ca/">'), true);
+});
